@@ -31,7 +31,7 @@ class AudioTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "jobs.db"
             with sqlite3.connect(db) as conn:
-                conn.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+                conn.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, created_at TEXT, status TEXT)")
                 conn.execute("INSERT INTO jobs(id) VALUES ('old')")
             store = JobStore(db, Path(temp) / "audio")
             store.initialize()

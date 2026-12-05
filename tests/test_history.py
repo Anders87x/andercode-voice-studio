@@ -33,6 +33,10 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(data["stats"]["audio_bytes"], 9)
         self.assertEqual(data["items"][0]["text_preview"], "Hola mundo")
 
+    def test_unicode_search(self):
+        self.make_job("ÁRBOL de programación")
+        self.assertEqual(self.client.get("/api/v1/history?q=árbol").json["total"], 1)
+
     def test_delete_and_missing(self):
         job = self.make_job()
         self.assertEqual(self.client.delete("/api/v1/jobs/"+job["id"]).status_code, 403)

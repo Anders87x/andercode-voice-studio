@@ -22,6 +22,7 @@ class JobStore:
         self.db.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self.db, timeout=10)
         conn.row_factory = sqlite3.Row
+        conn.create_function("casefold", 1, lambda value: value.casefold() if value is not None else None)
         try:
             with conn:
                 yield conn
@@ -58,7 +59,7 @@ class JobStore:
     def list_jobs(self, query="", status="", fmt="", voice="", page=1, size=20):
         clauses, params = [], []
         if query:
-            clauses.append("instr(lower(text), lower(?)) > 0")
+            clauses.append("instr(casefold(text), casefold(?)) > 0")
             params.append(query)
         for column, value in (("status", status), ("format", fmt), ("voice", voice)):
             if value:
@@ -77,7 +78,8 @@ class JobStore:
         if job["status"] != "completed":
             return None
         try:
-            return self.audio_path(job["id"], job["format"]).stat().st_size
+            path = self.audio_path(job["id"], job["format"])
+            return path.stat().st_size if path.is_file() else None
         except (OSError, ValueError):
             return None
 
