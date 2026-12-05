@@ -40,5 +40,5 @@ def get_diagnostics():
         "gpu": probe(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader"]),
         "torch": package_version("torch"),
         "kokoro": package_version("kokoro"),
-        "cuda": "Pendiente de prueba con PyTorch en la etapa 1.1",
+        "cuda": "Ejecuta python -m scripts.test_tts --device cuda para comprobar la síntesis real",
     }

@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Voces{% endblock %}
 {% block content %}
-<h1>Voces</h1><p class="muted">Catálogo de voces y muestras.</p>
-<section class="panel"><h2>Catálogo pendiente</h2><p>Las voces disponibles se cargarán después de validar Kokoro en español. No hay voces instaladas por la aplicación todavía.</p></section>
+<h1>Voces</h1><p class="muted">Catálogo inicial de Kokoro. Las voces se descargan al utilizarlas; su calidad y acento aún deben validarse.</p>
+<section class="panel"><h2>Español</h2>
+<table class="table"><thead><tr><th>Nombre</th><th>Tipo</th><th>ID</th></tr></thead><tbody>
+{% for voice in voices %}<tr><td>{{ voice.name }}</td><td>{{ voice.gender }}</td><td><code>{{ voice.id }}</code></td></tr>{% endfor %}
+</tbody></table><a href="{{ url_for('web.generator') }}">Probar en el generador</a></section>
 {% endblock %}

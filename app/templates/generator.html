@@ -3,8 +3,9 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/generator.css') }}">{% endblock %}
 {% block content %}
 <h1>Generar voz</h1>
-<p class="muted">Convierte tus textos en narraciones. Motor de síntesis pendiente de integración.</p>
-<div class="notice" role="status">Esta etapa permite probar la interfaz y el entorno. Todavía no genera audio.</div>
+<p class="muted">Prueba Kokoro con voces en español.</p>
+<div class="notice" role="status">Fase 1.1: prueba local WAV de hasta {{ preview_limit }} caracteres. La primera generación puede descargar el modelo. Los textos largos, MP3 e historial llegarán después.</div>
+{% if not installed %}<div class="alert alert-warning">Instala requirements-tts.txt y reinicia el servidor para habilitar el motor.</div>{% endif %}
 <div class="generator-grid">
   <section class="panel">
     <h2>Editor de texto</h2>
@@ -15,15 +16,17 @@
   <section class="panel">
     <h2>Configuración de voz</h2>
     <label for="voice">Voz</label>
-    <select id="voice" disabled><option>Catálogo pendiente</option></select>
-    <label for="speed">Velocidad</label>
-    <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1" disabled>
+    <select id="voice">{% for voice in voices %}<option value="{{ voice.id }}">{{ voice.name }} · {{ voice.gender }}</option>{% endfor %}</select>
+    <label for="speed">Velocidad: <output id="speed-value">1.0x</output></label>
+    <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1">
+    <label for="device">Procesamiento</label>
+    <select id="device"><option value="auto">Automático</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select>
     <label for="format">Formato</label>
-    <select id="format" disabled><option>WAV / MP3 (próximamente)</option></select>
-    <button type="button" class="btn btn-primary generate-button" disabled>Generar audio</button>
-    <p class="muted small">Se habilitará al integrar y validar el motor TTS.</p>
+    <select id="format" disabled><option>WAV</option></select>
+    <button type="button" id="generate" data-url="{{ url_for('api.preview') }}" data-limit="{{ preview_limit }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
+    <p id="generation-status" class="muted small" role="status"></p>
   </section>
 </div>
-<section class="panel output-panel"><h2>Resultado</h2><p class="muted mb-0">Los audios generados aparecerán aquí.</p></section>
+<section class="panel output-panel"><h2>Resultado</h2><p id="result-info" class="muted">Los audios generados aparecerán aquí.</p><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download="andercode-preview.wav" hidden>Descargar WAV</a></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/generator.js') }}" defer></script>{% endblock %}
