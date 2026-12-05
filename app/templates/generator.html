@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Generar voz{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/generator.css') }}">{% endblock %}
+{% block content %}
+<h1>Generar voz</h1>
+<p class="muted">Convierte tus textos en narraciones. Motor de síntesis pendiente de integración.</p>
+<div class="notice" role="status">Esta etapa permite probar la interfaz y el entorno. Todavía no genera audio.</div>
+<div class="generator-grid">
+  <section class="panel">
+    <h2>Editor de texto</h2>
+    <label for="script">Texto de narración</label>
+    <textarea id="script" maxlength="{{ max_text }}" rows="12" placeholder="Escribe aquí el texto que quieres narrar..."></textarea>
+    <div class="editor-footer"><button type="button" id="clear-text" class="btn btn-outline-secondary">Limpiar</button><span id="counter" aria-live="polite">0 / {{ max_text }}</span></div>
+  </section>
+  <section class="panel">
+    <h2>Configuración de voz</h2>
+    <label for="voice">Voz</label>
+    <select id="voice" disabled><option>Catálogo pendiente</option></select>
+    <label for="speed">Velocidad</label>
+    <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1" disabled>
+    <label for="format">Formato</label>
+    <select id="format" disabled><option>WAV / MP3 (próximamente)</option></select>
+    <button type="button" class="btn btn-primary generate-button" disabled>Generar audio</button>
+    <p class="muted small">Se habilitará al integrar y validar el motor TTS.</p>
+  </section>
+</div>
+<section class="panel output-panel"><h2>Resultado</h2><p class="muted mb-0">Los audios generados aparecerán aquí.</p></section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/generator.js') }}" defer></script>{% endblock %}

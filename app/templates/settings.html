@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Configuración{% endblock %}
+{% block content %}
+<h1>Configuración</h1><p class="muted">Comprueba el entorno antes de instalar los modelos.</p>
+<section class="panel">
+  <h2>Diagnóstico local</h2>
+  <p>Verifica Python, FFmpeg, eSpeak NG, NVIDIA y las dependencias de IA. Detectar NVIDIA no confirma que CUDA funcione en PyTorch.</p>
+  <button id="diagnose" type="button" class="btn btn-primary" data-url="{{ url_for('api.diagnostics') }}">Ejecutar diagnóstico</button>
+  <p id="diagnostic-status" role="status" class="muted mt-3"></p>
+  <dl id="diagnostic-results" class="diagnostic-results"></dl>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>{% endblock %}

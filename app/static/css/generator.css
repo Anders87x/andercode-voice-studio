@@ -1,0 +1,7 @@
+.generator-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); gap: 20px; }
+.generator-grid .panel { margin-top: 0; }
+#script { resize: vertical; min-height: 220px; }
+.editor-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; color: var(--muted); }
+#speed { width: 100%; }
+.generate-button { width: 100%; margin: 20px 0 10px; }
+@media (max-width: 950px) { .generator-grid { grid-template-columns: 1fr; } }

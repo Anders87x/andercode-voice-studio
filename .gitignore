@@ -37,3 +37,13 @@ logs/
 # IDE
 .idea/
 .vscode/
+
+# Local caches and voice references
+.hf-cache/
+.cache/
+*.flac
+*.ogg
+*.m4a
+*.webm
+*.sqlite
+.coverage

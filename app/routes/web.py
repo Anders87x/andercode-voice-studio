@@ -1,0 +1,28 @@
+from flask import Blueprint, current_app, render_template
+
+web = Blueprint("web", __name__)
+
+
+@web.get("/")
+def generator():
+    return render_template("generator.html", max_text=current_app.config["MAX_TEXT_LENGTH"])
+
+
+@web.get("/voices")
+def voices():
+    return render_template("voices.html")
+
+
+@web.get("/history")
+def history():
+    return render_template("history.html")
+
+
+@web.get("/settings")
+def settings():
+    return render_template("settings.html")
+
+
+@web.get("/my-voice")
+def my_voice():
+    return render_template("my_voice.html")
