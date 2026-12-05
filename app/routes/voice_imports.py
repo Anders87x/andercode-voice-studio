@@ -1,5 +1,7 @@
+from io import BytesIO
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from ..services.voice_imports import tools_available, MAX_DURATION
+from ..services import segments
 
 imports = Blueprint("voice_imports", __name__)
 
@@ -11,7 +13,7 @@ def local_only():
     origin = request.headers.get("Origin")
     if origin and origin != request.host_url.rstrip("/"):
         return jsonify(error="Origen no permitido."), 403
-    if request.method in ("POST", "DELETE") and request.headers.get("X-Voice-Studio") != "imports":
+    if request.method in ("POST", "PUT", "DELETE") and request.headers.get("X-Voice-Studio") != "imports":
         return jsonify(error="Solicitud no permitida."), 403
 
 
@@ -29,6 +31,7 @@ def public(item):
     row = {key: item[key] for key in ("id", "source_name", "source_bytes", "status", "duration", "audio_bytes", "error", "created_at")}
     if item["status"] == "completed" and store().path(item["id"]).is_file():
         row["audio_url"] = url_for("voice_imports.audio", item_id=item["id"])
+    row["segments_url"] = url_for("web.voice_segments", item_id=item["id"])
     row["delete_url"] = url_for("voice_imports.delete", item_id=item["id"])
     row["cancel_url"] = url_for("voice_imports.cancel", item_id=item["id"])
     return row
@@ -92,3 +95,52 @@ def delete(item_id):
     except (ValueError, OSError):
         return jsonify(error="No se puede eliminar todavía. Cierra el reproductor y comprueba el estado."), 409
     return jsonify(deleted=True)
+
+
+@imports.get("/<uuid:item_id>/segments")
+def analysis(item_id):
+    item = store().get(str(item_id))
+    if not item:
+        return jsonify(error="Grabación no encontrada."), 404
+    state, clips = segments.get_analysis(store(), str(item_id))
+    for clip in clips:
+        clip["start"] = clip["start_frame"] / segments.RATE
+        clip["duration"] = (clip["end_frame"]-clip["start_frame"]) / segments.RATE
+        clip["audio_url"] = url_for("voice_imports.segment_audio", clip_id=clip["id"])
+        clip["review_url"] = url_for("voice_imports.segment_review", clip_id=clip["id"])
+    return jsonify(state=state, clips=clips)
+
+
+@imports.post("/<uuid:item_id>/segments")
+def analyze(item_id):
+    try:
+        segments.enqueue(store(), str(item_id))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 409
+    return jsonify(status="queued"), 202
+
+
+@imports.get("/segments/<uuid:clip_id>/audio")
+def segment_audio(clip_id):
+    clip = segments.get_clip(store(), str(clip_id))
+    if not clip:
+        return jsonify(error="Fragmento no encontrado."), 404
+    try:
+        data = segments.clip_wav(store(), clip)
+    except (OSError, ValueError, EOFError):
+        return jsonify(error="El audio original extraído no está disponible."), 404
+    return send_file(BytesIO(data), mimetype="audio/wav", download_name=f"fragmento-{clip_id}.wav")
+
+
+@imports.put("/segments/<uuid:clip_id>/review")
+def segment_review(clip_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="JSON inválido."), 400
+    try:
+        found = segments.review(store(), str(clip_id), data.get("review"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    if not found:
+        return jsonify(error="Fragmento no encontrado."), 404
+    return jsonify(review=data["review"])

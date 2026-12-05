@@ -10,6 +10,7 @@ import uuid
 import wave
 
 from .jobs import JobStore
+from . import segments
 
 log = logging.getLogger(__name__)
 EXTENSIONS = {".mp4", ".mkv", ".wav", ".mp3"}
@@ -56,6 +57,7 @@ class VoiceImportStore:
                 updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
             )""")
             conn.execute("CREATE INDEX IF NOT EXISTS voice_import_status_idx ON voice_imports(status,created_at)")
+            segments.initialize(conn)
 
     def get(self, item_id):
         with self.database.connect() as conn:
@@ -149,7 +151,12 @@ class VoiceImportStore:
                 return False
             if row[0] not in TERMINAL:
                 raise ValueError("Espera a que termine la extracción o cancela el trabajo en cola.")
+            analysis = conn.execute("SELECT status FROM voice_analysis WHERE import_id=?", (item_id,)).fetchone()
+            if analysis and analysis[0] in ("queued", "running"):
+                raise ValueError("Espera a que termine el análisis.")
             self.cleanup(item_id)
+            conn.execute("DELETE FROM voice_segments WHERE import_id=?", (item_id,))
+            conn.execute("DELETE FROM voice_analysis WHERE import_id=?", (item_id,))
             conn.execute("DELETE FROM voice_imports WHERE id=?", (item_id,))
         return True
 

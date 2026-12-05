@@ -1,0 +1,2 @@
+# Fase 2.1B
+Candidatos acústicos por RMS adaptativo, no VAD ni diarización. Duración 3–12 s, hasta 40 por fuente, revisión humana persistente. Referencias WAV virtuales con normalización de pico y fundido corto. No se modifica el audio extraído. Transcripción y clonación pendientes.

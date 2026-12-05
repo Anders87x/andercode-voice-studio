@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Fragmentos de voz{% endblock %}
+{% block content %}
+<a href="{{ url_for('web.my_voice') }}" class="btn btn-outline-secondary mb-3">← Mi voz</a>
+<h1>Fragmentos de voz</h1><p class="muted">{{ item.source_name }}</p>
+<div class="notice">Los candidatos se detectan por energía acústica y pausas. Escúchalos: la actividad no garantiza que sea tu voz ni que esté libre de música o ruido. La copia extraída no se modifica.</div>
+<section class="panel" id="segment-panel" data-url="{{ url_for('voice_imports.analysis', item_id=item.id) }}">
+  <h2>01 · Analizar grabación</h2><p>Hasta 40 candidatos de 3 a 12 segundos, con recorte y normalización de pico al reproducir o descargar.</p>
+  <button class="btn btn-primary" id="analyze" type="button" disabled>Analizar grabación</button>
+  <p id="analysis-status" class="muted mt-3" role="status"></p>
+</section>
+<section class="panel">
+  <h2>02 · Revisar candidatos</h2>
+  <p class="muted" id="segment-count"></p>
+  <div class="mb-3"><label for="review-filter">Filtro</label><select id="review-filter"><option value="">Todos</option><option value="pending">Pendientes</option><option value="approved">Aprobados</option><option value="rejected">Rechazados</option></select></div>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Inicio</th><th>Duración</th><th>Actividad</th><th>Nivel RMS</th><th>Revisión</th><th>Acciones</th></tr></thead><tbody id="segment-rows"></tbody></table></div>
+</section>
+<section class="panel" id="segment-player-panel" hidden><h2>03 · Escuchar candidato</h2><p id="segment-player-title"></p><audio id="segment-player" controls preload="none"></audio><div class="waveform" data-wave-for="segment-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div></section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/voice-segments.js') }}" defer></script>{% endblock %}

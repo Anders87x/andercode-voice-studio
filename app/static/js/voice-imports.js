@@ -43,10 +43,11 @@
       action(actions,"Escuchar",()=>{playing=item.id;player.src=item.audio_url;panel.hidden=false;
         document.getElementById("import-player-title").textContent=item.source_name;panel.scrollIntoView({block:"nearest"});player.play().catch(()=>{});});
       const link=document.createElement("a");link.className="btn btn-sm btn-outline-primary";link.href=item.audio_url;link.download="";link.textContent="WAV";actions.append(link);
+      const segments=document.createElement("a");segments.className="btn btn-sm btn-primary";segments.href=item.segments_url;segments.textContent="Fragmentos";actions.append(segments);
     }
     if(item.status==="queued")action(actions,"Cancelar",async()=>{await request(item.cancel_url,{method:"POST",headers});await load();},true);
     if(["completed","failed","canceled"].includes(item.status))action(actions,"Eliminar copia",async()=>{
-      if(!await studioConfirm("¿Eliminar el registro y la copia WAV? Tu archivo original no se modificará."))return;
+      if(!await studioConfirm("¿Eliminar el registro, la copia WAV y sus fragmentos revisados? Tu archivo original no se modificará."))return;
       if(playing===item.id)closePlayer();
       await request(item.delete_url,{method:"DELETE",headers});await load();
     },true);

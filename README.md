@@ -2,7 +2,7 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 2.1A — Importación de voz
+## Fase 2.1B — Selección de fragmentos
 
 Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La fase 2 empieza con importación y extracción de grabaciones; aún no clona voces.
 
@@ -110,3 +110,7 @@ No se requieren nuevas dependencias Python. Comprueba ffmpeg y ffprobe en PATH. 
 La tabla voice_imports se crea en instance/jobs.sqlite3. Las copias de trabajo se guardan en storage/voice-imports/ bajo UUID; ambas rutas están ignoradas por Git. El mismo worker alterna trabajos de síntesis e importación. Las extracciones en cola pueden cancelarse; durante FFmpeg se espera a que termine (timeout 15 min). Si se interrumpe el proceso, al reiniciar se marcan fallidas y se limpia la copia parcial cuando sea posible. Eliminar una importación solo afecta el registro y WAV de trabajo; conserva el original.
 
 No se eliminan ruido ni silencios, ni se transcribe o clona la voz todavía. Es necesario escuchar las pistas y validar el flujo en Windows. Las rutas completas se conservan solo en la base local, no se muestran en la API. El repositorio es público: no subir grabaciones ni datos personales.
+
+
+### Fragmentos (2.1B)
+En Mi voz, pulsa Fragmentos en una grabación extraída y luego Analizar grabación. El worker calcula energía RMS en ventanas de 100 ms, agrupa actividad separada por pausas y selecciona hasta 40 candidatos de 3 a 12 segundos por grabación. No es detección de voz con IA ni identificación de hablante: música, ruido o voces ajenas pueden pasar el filtro. Escucha y aprueba únicamente tu voz autorizada. El WAV de referencia se genera bajo demanda con recorte, normalización de pico (-3 dB objetivo, máximo +12 dB) y fundido de 10 ms. No se reduce ruido ni se crean copias permanentes todavía. Las decisiones se guardan en SQLite. Eliminar una importación elimina también sus candidatos; durante análisis activo se bloquea esa acción. No hay dependencias nuevas. Los archivos previos permanecen disponibles.

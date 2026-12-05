@@ -69,3 +69,11 @@ def settings():
 @web.get("/my-voice")
 def my_voice():
     return render_template("my_voice.html")
+
+
+@web.get("/my-voice/<uuid:item_id>/segments")
+def voice_segments(item_id):
+    item = current_app.extensions["voice_imports"].get(str(item_id))
+    if not item or item["status"] != "completed":
+        abort(404)
+    return render_template("voice_segments.html", item=item)
