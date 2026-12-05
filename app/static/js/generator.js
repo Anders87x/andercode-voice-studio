@@ -46,7 +46,7 @@ importInput.addEventListener("change", async () => {
     if (!/\.txt$/i.test(file.name) || file.size > 100000) throw new Error("Selecciona un TXT UTF-8 de hasta 100 KB.");
     const value = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
     if (value.length > editor.maxLength) throw new Error("El archivo supera el límite de caracteres. No se ha truncado.");
-    if (editor.value && !window.confirm("¿Reemplazar el texto actual?")) return;
+    if (editor.value && !await studioConfirm("¿Reemplazar el texto actual?")) return;
     editor.value = value;
     updateCounter();
     importStatus.textContent = "Archivo importado correctamente.";
@@ -79,6 +79,7 @@ function finish(job) {
   if (job.status === "completed" && job.audio_url) {
     player.src = job.audio_url;
     player.hidden = false;
+    studioWaveform.load(player, job.audio_url);
     download.href = job.audio_url;
     download.hidden = false;
     download.download = "andercode-" + job.id + "." + job.format;

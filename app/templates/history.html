@@ -24,6 +24,6 @@
   <div class="table-responsive"><table class="table align-middle history-table"><thead><tr><th>Fecha / texto</th><th>Voz</th><th>Formato</th><th>Estado</th><th>Tamaño</th><th>Acciones</th></tr></thead><tbody id="history-rows"></tbody></table></div>
   <div class="history-pages"><button id="prev-page" class="btn btn-outline-secondary" type="button">Anterior</button><span id="page-label"></span><button id="next-page" class="btn btn-outline-secondary" type="button">Siguiente</button></div>
 </section>
-<section class="panel" id="history-player-panel" hidden><h2>Reproductor</h2><p id="history-player-title"></p><audio id="history-player" controls preload="none"></audio><button id="close-player" class="btn btn-outline-secondary" type="button">Cerrar reproductor</button></section>
+<section class="panel" id="history-player-panel" hidden><h2>Reproductor</h2><p id="history-player-title"></p><div class="waveform" data-wave-for="history-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="history-player" controls preload="none"></audio><button id="close-player" class="btn btn-outline-secondary" type="button">Cerrar reproductor</button></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/history.js') }}" defer></script>{% endblock %}

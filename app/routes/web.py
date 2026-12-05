@@ -1,7 +1,7 @@
 import shutil
 import uuid
 from flask import Blueprint, current_app, render_template, request, abort
-from ..engines.kokoro_engine import VOICES, dependencies_present
+from ..engines.kokoro_engine import VOICES, VOICE_IDS, dependencies_present
 from ..services.audio import MAX_TEXT
 from ..services.preferences import load_preferences
 
@@ -40,6 +40,8 @@ def generator():
         text = job["text"]
         prefs = {key: job[key] for key in prefs}
         notice = "Texto y opciones recuperados del historial. Generar creará un nuevo trabajo."
+    if not job_id and request.args.get("voice") in VOICE_IDS:
+        prefs["voice"] = request.args["voice"]
     mp3_available = bool(shutil.which("ffmpeg"))
     if prefs["format"] == "mp3" and not mp3_available:
         prefs["format"] = "wav"
@@ -51,7 +53,7 @@ def generator():
 
 @web.get("/voices")
 def voices():
-    return render_template("voices.html", voices=VOICES)
+    return render_template("voices.html", voices=VOICES, installed=dependencies_present(), prefs=load_preferences(store()))
 
 
 @web.get("/history")

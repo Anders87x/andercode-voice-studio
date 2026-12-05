@@ -19,6 +19,7 @@ function bytes(value) {
   return (value/1048576).toFixed(2) + " MB";
 }
 function closePlayer() {
+  studioWaveform.clear(player);
   player.pause();
   player.removeAttribute("src");
   player.load();
@@ -76,7 +77,7 @@ function render(item) {
   buttons.className = "history-actions";
   cell(tr).append(buttons);
   if (item.audio_url) {
-    action(buttons,"Escuchar",()=>{activeId=item.id;player.src=item.audio_url;panel.hidden=false;
+    action(buttons,"Escuchar",()=>{activeId=item.id;player.src=item.audio_url;panel.hidden=false;studioWaveform.load(player,item.audio_url);
       document.getElementById("history-player-title").textContent=item.text_preview;panel.scrollIntoView({block:"nearest"});
       player.play().catch(()=>{});});
     link(buttons,"Descargar",item.audio_url,true);
@@ -88,11 +89,11 @@ function render(item) {
     },true);
   } else {
     action(buttons,"Regenerar",async()=>{
-      if (!window.confirm("¿Crear una nueva narración con las mismas opciones?")) return;
+      if (!await studioConfirm("¿Crear una nueva narración con las mismas opciones?")) return;
       await request(item.retry_url,{method:"POST",headers}); await load();
     });
     action(buttons,"Eliminar",async()=>{
-      if (!window.confirm("¿Eliminar definitivamente el texto, el registro y el audio de este trabajo?")) return;
+      if (!await studioConfirm("¿Eliminar definitivamente el texto, el registro y el audio de este trabajo?")) return;
       if (activeId===item.id) closePlayer();
       await request(item.delete_url,{method:"DELETE",headers});await load();
     },true);

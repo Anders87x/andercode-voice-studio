@@ -4,12 +4,12 @@
 {% block content %}
 <h1>Generar voz</h1>
 <p class="muted">Generación en segundo plano con Kokoro y voces en español.</p>
-<div class="notice" role="status">Fase 1.4: hasta {{ max_text }} caracteres, divididos automáticamente en fragmentos. Mantén worker.py abierto en otra terminal.</div>
+<div class="notice" role="status">Hasta {{ max_text }} caracteres, divididos automáticamente en fragmentos. Mantén worker.py abierto en otra terminal.</div>
 {% if edit_notice %}<p class="notice">{{ edit_notice }}</p>{% endif %}
 {% if not installed %}<div class="alert alert-warning">Instala requirements-tts.txt y reinicia el servidor para habilitar el motor.</div>{% endif %}
 <div class="generator-grid">
   <section class="panel">
-    <h2>Editor de texto</h2>
+    <h2>01 · Editor de texto</h2>
     <label for="txt-import">Importar archivo TXT (UTF-8)</label>
     <input id="txt-import" type="file" class="form-control mb-3" accept=".txt,text/plain">
     <p id="import-status" class="small muted" role="status"></p>
@@ -18,7 +18,7 @@
     <div class="editor-footer"><button type="button" id="clear-text" class="btn btn-outline-secondary">Limpiar</button><span id="counter" aria-live="polite">0 / {{ max_text }}</span></div>
   </section>
   <section class="panel">
-    <h2>Configuración de voz</h2>
+    <h2>02 · Configuración de voz</h2>
     <label for="voice">Voz</label>
     <select id="voice">{% for voice in voices %}<option value="{{ voice.id }}" {% if prefs.voice == voice.id %}selected{% endif %}>{{ voice.name }} · {{ voice.gender }}</option>{% endfor %}</select>
     <label for="speed">Velocidad: <output id="speed-value">{{ prefs.speed }}x</output></label>
@@ -37,6 +37,6 @@
     <p id="generation-status" class="muted small" role="status"></p>
   </section>
 </div>
-<section class="panel output-panel"><h2>Resultado</h2><p id="result-info" class="muted">Los audios generados aparecerán aquí y en el historial.</p><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>
+<section class="panel output-panel"><h2>03 · Resultado</h2><p id="result-info" class="muted">Los audios generados aparecerán aquí y en el historial.</p><div class="waveform" data-wave-for="player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/generator.js') }}" defer></script>{% endblock %}

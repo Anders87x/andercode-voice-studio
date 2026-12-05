@@ -24,6 +24,18 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(heading, response.get_data(as_text=True))
 
+    def test_local_assets(self):
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("cdn.jsdelivr.net", html)
+        for path in ("/static/vendor/bootstrap/bootstrap.min.css", "/static/js/theme.js",
+                     "/static/js/studio.js", "/static/js/waveform.js", "/static/js/voices.js"):
+            with self.client.get(path) as response:
+                self.assertEqual(response.status_code, 200)
+
+    def test_voice_selection(self):
+        html = self.client.get("/?voice=em_alex").get_data(as_text=True)
+        self.assertIn('value="em_alex" selected', html)
+
     def test_health(self):
         response = self.client.get("/api/v1/health")
         self.assertEqual(response.status_code, 200)

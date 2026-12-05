@@ -2,7 +2,7 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 1.4 — Historial y preferencias
+## Fase 1.5 — Interfaz y operación local
 
 Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
 
@@ -19,7 +19,7 @@ py -3.12 -m venv .venv
 
 Abrir http://127.0.0.1:5001 y entrar en Configuración → Ejecutar diagnóstico.
 
-Si el puerto 5001 está ocupado, cerrar el otro servidor antes de iniciar. No es necesario instalar PyTorch, Kokoro ni FFmpeg para abrir la interfaz. Bootstrap se carga desde CDN en esta etapa; los estilos locales permiten una vista básica sin conexión. Los recursos externos se sustituirán por archivos locales antes de cerrar fase 1.
+Si el puerto 5001 está ocupado, cerrar el otro servidor antes de iniciar. No es necesario instalar PyTorch, Kokoro ni FFmpeg para abrir la interfaz. Bootstrap 5.3.3 se distribuye localmente con licencia MIT; la interfaz no necesita CDN.
 
 ### Pruebas
 
@@ -35,7 +35,7 @@ main se conserva sin cambios hasta completar las pruebas y el merge final. Desar
 
 ### Próximo hito
 
-Validar historial y preferencias. Después, mejoras UX/UI y funcionamiento offline.
+Validar interfaz, muestras, funcionamiento offline y arranque. Merge a main solo después de aceptación.
 
 
 ### Instalar motor TTS (fase 1.1)
@@ -89,4 +89,15 @@ Detén ambos procesos antes de actualizar. La inicialización crea la tabla sett
 
 Configuración guarda los valores predeterminados del generador en SQLite. No cambia los trabajos ya creados. Si FFmpeg no está disponible, el generador usa WAV al abrirse aunque la preferencia guardada sea MP3. Las estadísticas cuentan bytes de audios registrados existentes, no toda la carpeta storage. No hay nuevas dependencias Python.
 
-Se utiliza una tabla nativa con paginación y filtros en el servidor, sin DataTables por ahora, para no agregar otra dependencia CDN. Se mantiene el diseño básico hasta la fase 1.5.
+Se utiliza una tabla nativa con paginación y filtros en el servidor, sin DataTables por ahora, para no agregar otra dependencia CDN. El diseño se renueva en fase 1.5.
+
+
+### Interfaz y arranque (fase 1.5)
+
+En Windows, detén ambas terminales antiguas y haz doble clic en start-studio.bat desde el explorador. El iniciador ejecuta Flask y worker en una consola, abre el navegador cuando responde el servidor y detiene ambos con Ctrl+C. También puedes ejecutar `.` seguido de `start-studio.bat` desde PowerShell. El arranque manual sigue disponible.
+
+Tema claro/oscuro guardado en el navegador. Forma de onda basada en Web Audio (WAV/MP3 decodificado) con reproducción nativa como respaldo. Catálogo con muestras generadas bajo demanda mediante la cola; quedan en historial y pueden eliminarse. Confirmaciones mediante dialog HTML local, sin SweetAlert2. Bootstrap local, sin nuevas dependencias Python.
+
+Para comprobar funcionamiento offline, genera primero una muestra con cada voz mientras tienes internet. Detén el programa y ejecuta `.\start-studio.bat --offline` para configurar HF_HUB_OFFLINE=1; desconecta internet y genera audios de las tres voces. Los archivos de modelo deben estar en caché. Si falta alguno, vuelve a iniciar conectado sin --offline. No se garantiza la síntesis offline hasta validarla en el equipo.
+
+Pendiente de aceptación: pruebas de navegador, CUDA si corresponde, audios largos y MP3, migración, inicio/cierre y prueba sin Internet. No fusionar main antes de validar.
