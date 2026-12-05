@@ -142,3 +142,31 @@ def cancel_queued(store, import_id):
     with store.database.connect() as conn:
         return conn.execute("""UPDATE voice_segments SET transcript_status='not_started',transcript_error=NULL
             WHERE import_id=? AND transcript_status='queued'""", (import_id,)).rowcount
+
+
+def confirm_many(store, import_id, items, acknowledged):
+    """Confirm exactly the reviewed text snapshots, atomically, within one recording."""
+    if acknowledged is not True or not isinstance(items, list) or not 1 <= len(items) <= segments.MAX_CLIPS:
+        raise ValueError("Selecciona entre 1 y 40 textos revisados y confirma su exactitud.")
+    checked = {}
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Selección inválida.")
+        clip_id, text = item.get("id"), item.get("text")
+        if not isinstance(clip_id, str) or not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT or clip_id in checked:
+            raise ValueError("Selección inválida o duplicada.")
+        checked[clip_id] = text
+    with store.database.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not store.path(import_id).is_file():
+            raise ValueError("La grabación extraída ya no está disponible.")
+        for clip_id, text in checked.items():
+            row = conn.execute("""SELECT review,transcript_status,transcript,transcript_confirmed
+                FROM voice_segments WHERE id=? AND import_id=?""", (clip_id, import_id)).fetchone()
+            if not row or row["review"] != "approved" or row["transcript_status"] != "completed" or row["transcript"] != text:
+                raise ValueError("Algún fragmento cambió o no es válido. Actualiza la lista y revisa la selección.")
+        count = 0
+        for clip_id in checked:
+            count += conn.execute("""UPDATE voice_segments SET transcript_confirmed=1
+                WHERE id=? AND import_id=? AND transcript_confirmed=0""", (clip_id, import_id)).rowcount
+    return count

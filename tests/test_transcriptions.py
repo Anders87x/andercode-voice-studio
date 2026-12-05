@@ -83,3 +83,36 @@ class TranscriptionTests(unittest.TestCase):
     @patch("app.services.transcriptions.version", return_value="18.1.0")
     def test_compatible_decoder(self, mocked):
         transcriptions.check_decoder_version()
+
+
+    def test_bulk_confirmation(self):
+        segments.review(self.store,self.pending,"approved")
+        for clip_id in (self.approved,self.pending):
+            transcriptions.save(self.store,clip_id,"Texto "+clip_id,False)
+        items=[{"id":clip_id,"text":"Texto "+clip_id} for clip_id in (self.approved,self.pending)]
+        url=self.base+self.item+"/transcriptions/confirm"
+        result=self.client.post(url,json={"items":items,"acknowledged":True},headers=self.headers)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.json["confirmed"],2)
+        for item in items:
+            clip=segments.get_clip(self.store,item["id"])
+            self.assertEqual(clip["transcript"],item["text"])
+            self.assertEqual(clip["transcript_confirmed"],1)
+
+    def test_bulk_atomic_and_stale_text(self):
+        transcriptions.save(self.store,self.approved,"Correcto",False)
+        url=self.base+self.item+"/transcriptions/confirm"
+        items=[{"id":self.approved,"text":"Correcto"},{"id":self.pending,"text":"Sin aprobar"}]
+        self.assertEqual(self.client.post(url,json={"items":items,"acknowledged":True},headers=self.headers).status_code,409)
+        self.assertEqual(segments.get_clip(self.store,self.approved)["transcript_confirmed"],0)
+        items=[{"id":self.approved,"text":"Texto antiguo"}]
+        self.assertEqual(self.client.post(url,json={"items":items,"acknowledged":True},headers=self.headers).status_code,409)
+        self.assertEqual(segments.get_clip(self.store,self.approved)["transcript_confirmed"],0)
+
+    def test_bulk_requires_acknowledgment_and_header(self):
+        transcriptions.save(self.store,self.approved,"Correcto",False)
+        url=self.base+self.item+"/transcriptions/confirm"
+        items=[{"id":self.approved,"text":"Correcto"}]
+        self.assertEqual(self.client.post(url,json={"items":items,"acknowledged":False},headers=self.headers).status_code,409)
+        self.assertEqual(self.client.post(url,json={"items":items,"acknowledged":True}).status_code,403)
+        self.assertEqual(segments.get_clip(self.store,self.approved)["transcript_confirmed"],0)

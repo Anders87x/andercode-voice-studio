@@ -1,0 +1,6 @@
+.segment-bulk{padding:16px;border:1px solid var(--edge);border-radius:12px;background:var(--control)}
+.segment-check{display:inline-flex;align-items:center;gap:9px;margin:0 8px 0 0}
+.segment-check input,.segment-table input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.segment-table{min-width:850px}
+.segment-transcript{min-width:240px;max-width:480px;white-space:pre-wrap;overflow-wrap:anywhere}
+.segment-table td:last-child{min-width:210px}

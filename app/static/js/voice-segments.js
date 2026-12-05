@@ -7,6 +7,23 @@
  summary=document.getElementById("transcript-summary"), editor=document.getElementById("transcript-editor"),
  input=document.getElementById("transcript-text"), confirmed=document.getElementById("confirm-text"),
  save=document.getElementById("save-transcript"), editorStatus=document.getElementById("editor-status");
+ const selectAll=document.getElementById("select-all-transcripts"), confirmSelected=document.getElementById("confirm-selected"),
+ clearSelection=document.getElementById("clear-selection"), bulkStatus=document.getElementById("bulk-confirm-status");
+ const selected=new Map();
+ let confirmUrl="",confirming=false;
+ const canConfirm=c=>c.review==="approved"&&c.transcript_status==="completed"&&!c.transcript_confirmed&&Boolean(c.transcript.trim());
+ const visible=()=>clips.filter(c=>!filter.value||c.review===filter.value);
+ function syncSelection(){
+   const eligibleVisible=visible().filter(canConfirm);
+   const valid=new Map(eligibleVisible.map(c=>[c.id,c.transcript]));
+   for(const [id,text] of selected)if(valid.get(id)!==text)selected.delete(id);
+   selectAll.disabled=confirming||!eligibleVisible.length;
+   selectAll.checked=eligibleVisible.length>0&&selected.size===eligibleVisible.length;
+   selectAll.indeterminate=selected.size>0&&selected.size<eligibleVisible.length;
+   confirmSelected.disabled=confirming||!selected.size;
+   confirmSelected.textContent="Confirmar seleccionados ("+selected.size+")";
+   clearSelection.disabled=confirming||!selected.size;
+ }
  const headers={"Content-Type":"application/json","X-Voice-Studio":"imports"};
  let clips=[],timer=null,revision=0,mutating=false,whisper=false,bulkUrl="",cancelUrl="",editing=null;
  const labels={pending:"Pendiente",approved:"Aprobado",rejected:"Rechazado"};
@@ -41,12 +58,20 @@
      " · "+ready.length+"/"+approved.length+" textos confirmados · "+queued+" en cola · "+running+" procesando";
    bulk.disabled=!whisper||!approved.some(eligible)||mutating;
    cancel.disabled=!queued||mutating;
+   syncSelection();
    rows.replaceChildren();
-   for(const c of clips.filter(c=>!filter.value||c.review===filter.value)){
+   for(const c of visible()){
      const tr=document.createElement("tr");
+     const pick=cell(tr,"");
+     if(canConfirm(c)){
+       const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(c.id);check.disabled=confirming;
+       check.setAttribute("aria-label","Seleccionar texto del fragmento "+time(c.start));
+       check.addEventListener("change",()=>{if(check.checked)selected.set(c.id,c.transcript);else selected.delete(c.id);syncSelection();});
+       pick.append(check);
+     }else pick.textContent="—";
      cell(tr,time(c.start));cell(tr,c.duration.toFixed(1)+" s");cell(tr,Math.round(c.active_ratio*100)+"%");cell(tr,c.rms_db+" dBFS");cell(tr,labels[c.review]);
      const textCell=cell(tr,c.transcript_confirmed?"Confirmado":transcriptLabels[c.transcript_status]);
-     if(c.transcript){const p=document.createElement("small");p.className="d-block muted";p.textContent=c.transcript.slice(0,100)+(c.transcript.length>100?"…":"");textCell.append(p);}
+     if(c.transcript){const p=document.createElement("small");p.className="d-block muted segment-transcript";p.textContent=c.transcript;textCell.append(p);}
      if(c.transcript_error){const p=document.createElement("small");p.className="d-block text-danger";p.textContent=c.transcript_error;textCell.append(p);}
      const td=cell(tr,"");
      action(td,"Escuchar",()=>listen(c));
@@ -69,7 +94,7 @@
    clearTimeout(timer);const id=++revision;
    try{
      const data=await request(url);if(id!==revision)return;
-     clips=data.clips;whisper=data.whisper_available;bulkUrl=data.transcribe_url;cancelUrl=data.cancel_transcripts_url;
+     clips=data.clips;whisper=data.whisper_available;bulkUrl=data.transcribe_url;cancelUrl=data.cancel_transcripts_url;confirmUrl=data.confirm_many_url;
      render();const state=data.state.status;
      analyze.disabled=["queued","running","completed"].includes(state);
      status.textContent=({not_started:"Listo para analizar.",queued:"En cola. Mantén worker activo.",running:"Analizando actividad acústica...",completed:clips.length?"Análisis terminado. Escucha y revisa los candidatos.":"Sin candidatos que cumplan los umbrales. Prueba otra grabación.",failed:data.state.error})[state]||state;
@@ -89,6 +114,25 @@
  document.getElementById("close-transcript").addEventListener("click",async()=>{
    if(editing&&(input.value!==editing.transcript||confirmed.checked!==Boolean(editing.transcript_confirmed))&&!await studioConfirm("¿Cerrar sin guardar los cambios?"))return;
    editing=null;editor.hidden=true;
+ });
+ selectAll.addEventListener("change",()=>{
+   selected.clear();
+   if(selectAll.checked)for(const c of visible().filter(canConfirm))selected.set(c.id,c.transcript);
+   render();
+ });
+ clearSelection.addEventListener("click",()=>{selected.clear();render();});
+ confirmSelected.addEventListener("click",async()=>{
+   if(confirming||!selected.size)return;
+   if(editing&&!editor.hidden){bulkStatus.textContent="Guarda o cierra la edición individual antes de confirmar el lote.";return;}
+   const items=[...selected].map(([id,text])=>({id,text}));
+   confirming=true;render();
+   try{
+     if(!await studioConfirm("¿Confirmas que revisaste los "+items.length+" fragmentos seleccionados y que sus textos coinciden con lo que se escucha?"))return;
+     const result=await request(confirmUrl,{method:"POST",headers,body:JSON.stringify({items,acknowledged:true})});
+     selected.clear();await load();
+     bulkStatus.textContent=result.confirmed+" transcripciones confirmadas correctamente.";
+   }catch(e){await load();bulkStatus.textContent=e.message;}
+   finally{confirming=false;render();}
  });
  filter.addEventListener("change",render);
  window.addEventListener("pagehide",()=>{clearTimeout(timer);revision++;});

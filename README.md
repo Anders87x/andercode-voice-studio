@@ -134,3 +134,8 @@ Reproduce cada referencia, corrige el texto si es necesario y marca la confirmac
 ### Corrección de transcripción (0.2.3)
 
 Faster Whisper 1.2.1 pasa metadata_errors a av.open; PyAV 19 retiró ese argumento (https://github.com/SYSTRAN/faster-whisper/issues/1589). Se restringe av<19. Detén el programa, ejecuta pip install -r requirements-whisper.txt en .venv, pip check y python -m scripts.test_whisper. El diagnóstico comprueba importaciones, decodificación, carga del modelo e inferencia de silencio sin modificar SQLite. Opcionalmente usa --audio con la ruta de un WAV de referencia. No se necesita borrar la caché, el historial ni las aprobaciones. Reinicia y reintenta un fragmento fallido; los errores detallados están en la consola local. No publiques trazas con rutas o datos personales.
+
+
+### Confirmación masiva (0.2.4)
+
+En Mi voz → Fragmentos, se muestran las transcripciones completas. Selecciona los textos correctos individualmente o con Seleccionar todos los elegibles visibles, pulsa Confirmar seleccionados y acepta una sola confirmación. El lote se limita a una grabación y a fragmentos aprobados, transcritos y con texto no vacío; no cambia los textos ni confirma los que están en error. El backend comprueba que el texto seleccionado no haya cambiado y aplica todo el lote en una transacción. La edición individual sigue disponible. No hay migración ni nuevas dependencias.

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Fragmentos de voz{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-segments.css') }}">{% endblock %}
 {% block content %}
 <a href="{{ url_for('web.my_voice') }}" class="btn btn-outline-secondary mb-3">← Mi voz</a>
 <h1>Fragmentos de voz</h1><p class="muted">{{ item.source_name }}</p>
@@ -19,7 +20,16 @@
   <h2>03 · Revisar candidatos</h2>
   <p class="muted" id="segment-count"></p>
   <div class="mb-3"><label for="review-filter">Filtro</label><select id="review-filter"><option value="">Todos</option><option value="pending">Pendientes</option><option value="approved">Aprobados</option><option value="rejected">Rechazados</option></select></div>
-  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Inicio</th><th>Duración</th><th>Actividad</th><th>Nivel RMS</th><th>Revisión</th><th>Transcripción</th><th>Acciones</th></tr></thead><tbody id="segment-rows"></tbody></table></div>
+  <div class="segment-bulk mb-3">
+    <p class="muted mb-2">Lee los textos completos y escucha las referencias. Selecciona los textos correctos para confirmarlos juntos. No se incluyen fragmentos pendientes, rechazados, sin texto o con error.</p>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <label class="segment-check"><input type="checkbox" id="select-all-transcripts" disabled> Seleccionar todos los elegibles visibles</label>
+      <button id="confirm-selected" type="button" class="btn btn-primary" disabled>Confirmar seleccionados (0)</button>
+      <button id="clear-selection" type="button" class="btn btn-outline-secondary" disabled>Limpiar selección</button>
+    </div>
+    <p id="bulk-confirm-status" class="muted mb-0 mt-2" role="status"></p>
+  </div>
+  <div class="table-responsive"><table class="table align-middle segment-table"><thead><tr><th>Elegir</th><th>Inicio</th><th>Duración</th><th>Actividad</th><th>Nivel RMS</th><th>Revisión</th><th>Transcripción</th><th>Acciones</th></tr></thead><tbody id="segment-rows"></tbody></table></div>
 </section>
 <section class="panel" id="segment-player-panel" hidden><h2>04 · Escuchar candidato</h2><p id="segment-player-title"></p><audio id="segment-player" controls preload="none"></audio><div class="waveform" data-wave-for="segment-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div></section>
 <section class="panel" id="transcript-editor" hidden>

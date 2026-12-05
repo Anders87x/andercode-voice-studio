@@ -111,7 +111,8 @@ def analysis(item_id):
         clip["transcript_url"] = url_for("voice_imports.transcript", clip_id=clip["id"])
     return jsonify(state=state, clips=clips, whisper_available=transcriptions.available(),
                    model=transcriptions.MODEL, transcribe_url=url_for('voice_imports.transcribe_all', item_id=item_id),
-                   cancel_transcripts_url=url_for('voice_imports.cancel_transcripts', item_id=item_id))
+                   cancel_transcripts_url=url_for('voice_imports.cancel_transcripts', item_id=item_id),
+                   confirm_many_url=url_for('voice_imports.confirm_transcripts', item_id=item_id))
 
 
 @imports.post("/<uuid:item_id>/segments")
@@ -183,3 +184,17 @@ def transcript(clip_id):
     except ValueError as exc:
         return jsonify(error=str(exc)), 409
     return jsonify(saved=True)
+
+
+@imports.post("/<uuid:item_id>/transcriptions/confirm")
+def confirm_transcripts(item_id):
+    if not store().get(str(item_id)):
+        return jsonify(error="Grabación no encontrada."), 404
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="JSON inválido."), 400
+    try:
+        count = transcriptions.confirm_many(store(), str(item_id), data.get("items"), data.get("acknowledged"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 409
+    return jsonify(confirmed=count)
