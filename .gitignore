@@ -1,0 +1,39 @@
+# Python
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Configuración
+.env
+instance/
+*.db
+*.sqlite3
+
+# Almacenamiento
+storage/
+uploads/
+outputs/
+datasets/
+models/
+checkpoints/
+logs/
+
+# Inteligencia artificial
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+
+# Multimedia
+*.mp4
+*.mkv
+*.wav
+*.mp3
+
+# IDE
+.idea/
+.vscode/
