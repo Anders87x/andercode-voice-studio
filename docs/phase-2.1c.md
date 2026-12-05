@@ -1,0 +1,2 @@
+# Fase 2.1C — Transcripción
+Faster Whisper 1.2.1 opcional, small multilingüe, CPU INT8, español, inferencia local. Cola por referencia aprobada, estados persistentes, recuperación, texto manual y confirmación humana. Migración aditiva. No se clona ni entrena todavía.

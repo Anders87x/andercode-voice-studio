@@ -1,7 +1,7 @@
 from io import BytesIO
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from ..services.voice_imports import tools_available, MAX_DURATION
-from ..services import segments
+from ..services import segments, transcriptions
 
 imports = Blueprint("voice_imports", __name__)
 
@@ -108,7 +108,10 @@ def analysis(item_id):
         clip["duration"] = (clip["end_frame"]-clip["start_frame"]) / segments.RATE
         clip["audio_url"] = url_for("voice_imports.segment_audio", clip_id=clip["id"])
         clip["review_url"] = url_for("voice_imports.segment_review", clip_id=clip["id"])
-    return jsonify(state=state, clips=clips)
+        clip["transcript_url"] = url_for("voice_imports.transcript", clip_id=clip["id"])
+    return jsonify(state=state, clips=clips, whisper_available=transcriptions.available(),
+                   model=transcriptions.MODEL, transcribe_url=url_for('voice_imports.transcribe_all', item_id=item_id),
+                   cancel_transcripts_url=url_for('voice_imports.cancel_transcripts', item_id=item_id))
 
 
 @imports.post("/<uuid:item_id>/segments")
@@ -144,3 +147,39 @@ def segment_review(clip_id):
     if not found:
         return jsonify(error="Fragmento no encontrado."), 404
     return jsonify(review=data["review"])
+
+
+@imports.post("/<uuid:item_id>/transcriptions")
+def transcribe_all(item_id):
+    if not transcriptions.available():
+        return jsonify(error="Instala requirements-whisper.txt y reinicia el programa."), 503
+    try:
+        count = transcriptions.enqueue(store(), str(item_id))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 409
+    return jsonify(queued=count), 202
+
+
+@imports.post("/<uuid:item_id>/transcriptions/cancel")
+def cancel_transcripts(item_id):
+    return jsonify(canceled=transcriptions.cancel_queued(store(), str(item_id)))
+
+
+@imports.route("/segments/<uuid:clip_id>/transcript", methods=["POST","PUT"])
+def transcript(clip_id):
+    clip = segments.get_clip(store(), str(clip_id))
+    if not clip:
+        return jsonify(error="Fragmento no encontrado."), 404
+    try:
+        if request.method == "POST":
+            if not transcriptions.available():
+                return jsonify(error="Instala requirements-whisper.txt y reinicia el programa."), 503
+            return jsonify(queued=transcriptions.enqueue(store(), clip["import_id"], str(clip_id))), 202
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(error="JSON inválido."), 400
+        if not transcriptions.save(store(), str(clip_id), data.get("text"), data.get("confirmed")):
+            return jsonify(error="Fragmento no encontrado."), 404
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 409
+    return jsonify(saved=True)

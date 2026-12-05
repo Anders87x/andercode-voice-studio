@@ -157,7 +157,17 @@ def review(store,clip_id,value):
     if value not in ("pending","approved","rejected"):
         raise ValueError("Revisión inválida.")
     with store.database.connect() as conn:
-        return conn.execute("UPDATE voice_segments SET review=? WHERE id=?",(value,clip_id)).rowcount == 1
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT review,transcript_status FROM voice_segments WHERE id=?", (clip_id,)).fetchone()
+        if not row:
+            return False
+        if row["transcript_status"] in ("queued","running") and value != "approved":
+            raise ValueError("Espera a que termine la transcripción o cancela los pendientes.")
+        if value != "approved":
+            conn.execute("UPDATE voice_segments SET review=?,transcript_confirmed=0 WHERE id=?", (value,clip_id))
+        else:
+            conn.execute("UPDATE voice_segments SET review=? WHERE id=?", (value,clip_id))
+        return True
 
 
 def clip_wav(store,clip):

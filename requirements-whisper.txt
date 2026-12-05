@@ -1,0 +1,2 @@
+# Optional transcription engine, independent of the Kokoro requirements.
+faster-whisper==1.2.1

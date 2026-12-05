@@ -3,7 +3,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-imports.css') }}">{% endblock %}
 {% block content %}
 <h1>Mi voz</h1><p class="muted">Prepara tus grabaciones para crear un perfil de voz personal.</p>
-<div class="notice">Fase 2.1B · Importación y selección de fragmentos. Todavía no se realiza clonación ni entrenamiento. Los originales no se modifican.</div>
+<div class="notice">Fase 2.1C · Preparación y transcripción de fragmentos. Todavía no se realiza clonación ni entrenamiento. Los originales no se modifican.</div>
 <section class="panel">
   <h2>01 · Importar grabaciones</h2>
   <p>En el Explorador de Windows, selecciona tus archivos y utiliza <strong>Copiar como ruta de acceso</strong>. Pega una ruta absoluta por línea. Se admiten MP4, MKV, WAV y MP3, hasta 10 trabajos activos y 120 minutos por archivo.</p>
@@ -26,6 +26,6 @@
   <audio id="import-player" controls preload="metadata"></audio>
   <button class="btn btn-outline-secondary mt-3" id="close-import-player" type="button">Cerrar reproductor</button>
 </section>
-<section class="panel"><h2>Siguiente etapa</h2><p class="muted mb-0">Pulsa Fragmentos en una grabación extraída para analizar la actividad acústica y seleccionar referencias. El análisis no identifica hablantes ni elimina música o ruido.</p></section>
+<section class="panel"><h2>Siguiente etapa</h2><p class="muted mb-0">Pulsa Fragmentos en una grabación extraída para seleccionar y transcribir referencias. El análisis no identifica hablantes ni elimina música o ruido.</p></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/voice-imports.js') }}" defer></script>{% endblock %}

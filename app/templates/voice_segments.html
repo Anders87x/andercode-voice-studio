@@ -10,11 +10,25 @@
   <p id="analysis-status" class="muted mt-3" role="status"></p>
 </section>
 <section class="panel">
-  <h2>02 · Revisar candidatos</h2>
+  <h2>02 · Transcripción automática</h2>
+  <p>Faster Whisper Small · español · CPU INT8. Solo se transcriben fragmentos aprobados. La primera vez se descarga el modelo; el audio permanece local.</p>
+  <div class="d-flex flex-wrap gap-2"><button id="transcribe-all" type="button" class="btn btn-primary" disabled>Transcribir aprobados</button><button id="cancel-transcripts" type="button" class="btn btn-outline-secondary" disabled>Cancelar pendientes</button></div>
+  <p id="transcript-summary" class="muted mt-3" role="status"></p>
+</section>
+<section class="panel">
+  <h2>03 · Revisar candidatos</h2>
   <p class="muted" id="segment-count"></p>
   <div class="mb-3"><label for="review-filter">Filtro</label><select id="review-filter"><option value="">Todos</option><option value="pending">Pendientes</option><option value="approved">Aprobados</option><option value="rejected">Rechazados</option></select></div>
-  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Inicio</th><th>Duración</th><th>Actividad</th><th>Nivel RMS</th><th>Revisión</th><th>Acciones</th></tr></thead><tbody id="segment-rows"></tbody></table></div>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Inicio</th><th>Duración</th><th>Actividad</th><th>Nivel RMS</th><th>Revisión</th><th>Transcripción</th><th>Acciones</th></tr></thead><tbody id="segment-rows"></tbody></table></div>
 </section>
-<section class="panel" id="segment-player-panel" hidden><h2>03 · Escuchar candidato</h2><p id="segment-player-title"></p><audio id="segment-player" controls preload="none"></audio><div class="waveform" data-wave-for="segment-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div></section>
+<section class="panel" id="segment-player-panel" hidden><h2>04 · Escuchar candidato</h2><p id="segment-player-title"></p><audio id="segment-player" controls preload="none"></audio><div class="waveform" data-wave-for="segment-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div></section>
+<section class="panel" id="transcript-editor" hidden>
+  <h2>05 · Revisar transcripción</h2><p id="transcript-title" class="muted"></p>
+  <label for="transcript-text">Texto exacto que se escucha</label>
+  <textarea id="transcript-text" rows="5" maxlength="2000"></textarea>
+  <label class="d-flex gap-2 align-items-start mt-3"><input id="confirm-text" type="checkbox"> Confirmo que escuché el fragmento y el texto coincide con mi voz.</label>
+  <div class="d-flex gap-2"><button id="save-transcript" type="button" class="btn btn-primary">Guardar texto</button><button id="close-transcript" type="button" class="btn btn-outline-secondary">Cerrar</button></div>
+  <p id="editor-status" class="muted mt-2" role="status"></p>
+</section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static',filename='js/voice-segments.js') }}" defer></script>{% endblock %}

@@ -10,7 +10,7 @@ import uuid
 import wave
 
 from .jobs import JobStore
-from . import segments
+from . import segments, transcriptions
 
 log = logging.getLogger(__name__)
 EXTENSIONS = {".mp4", ".mkv", ".wav", ".mp3"}
@@ -49,6 +49,7 @@ class VoiceImportStore:
 
     def initialize(self):
         with self.database.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             conn.execute("""CREATE TABLE IF NOT EXISTS voice_imports (
                 id TEXT PRIMARY KEY, source_path TEXT NOT NULL, source_name TEXT NOT NULL,
                 source_bytes INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
@@ -58,6 +59,7 @@ class VoiceImportStore:
             )""")
             conn.execute("CREATE INDEX IF NOT EXISTS voice_import_status_idx ON voice_imports(status,created_at)")
             segments.initialize(conn)
+            transcriptions.initialize(conn)
 
     def get(self, item_id):
         with self.database.connect() as conn:
@@ -154,6 +156,9 @@ class VoiceImportStore:
             analysis = conn.execute("SELECT status FROM voice_analysis WHERE import_id=?", (item_id,)).fetchone()
             if analysis and analysis[0] in ("queued", "running"):
                 raise ValueError("Espera a que termine el análisis.")
+            active = conn.execute("SELECT 1 FROM voice_segments WHERE import_id=? AND transcript_status IN ('queued','running') LIMIT 1", (item_id,)).fetchone()
+            if active:
+                raise ValueError("Espera a que termine la transcripción.")
             self.cleanup(item_id)
             conn.execute("DELETE FROM voice_segments WHERE import_id=?", (item_id,))
             conn.execute("DELETE FROM voice_analysis WHERE import_id=?", (item_id,))

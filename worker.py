@@ -10,7 +10,7 @@ from app.engines import kokoro_engine as engine
 from app.services.jobs import JobStore
 from app.services.audio import generate
 from app.services.voice_imports import VoiceImportStore, process_import
-from app.services import segments
+from app.services import segments, transcriptions
 
 log = logging.getLogger("voice-worker")
 
@@ -82,13 +82,15 @@ def main():
         imports.initialize()
         imports.recover_interrupted()
         segments.recover(imports)
+        transcriptions.recover(imports)
         log.info("Trabajador listo. Esperando trabajos.")
         try:
             while True:
                 generated = process_one(store)
                 imported = process_import(imports)
                 analyzed = segments.process_analysis(imports)
-                if not generated and not imported and not analyzed:
+                transcribed = transcriptions.process_one(imports)
+                if not generated and not imported and not analyzed and not transcribed:
                     time.sleep(0.5)
         except KeyboardInterrupt:
             log.info("Trabajador detenido; los trabajos en curso se recuperarán al reiniciar.")

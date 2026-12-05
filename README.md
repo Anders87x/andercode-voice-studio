@@ -2,7 +2,7 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 2.1B — Selección de fragmentos
+## Fase 2.1C — Transcripción de referencias
 
 Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La fase 2 empieza con importación y extracción de grabaciones; aún no clona voces.
 
@@ -114,3 +114,18 @@ No se eliminan ruido ni silencios, ni se transcribe o clona la voz todavía. Es 
 
 ### Fragmentos (2.1B)
 En Mi voz, pulsa Fragmentos en una grabación extraída y luego Analizar grabación. El worker calcula energía RMS en ventanas de 100 ms, agrupa actividad separada por pausas y selecciona hasta 40 candidatos de 3 a 12 segundos por grabación. No es detección de voz con IA ni identificación de hablante: música, ruido o voces ajenas pueden pasar el filtro. Escucha y aprueba únicamente tu voz autorizada. El WAV de referencia se genera bajo demanda con recorte, normalización de pico (-3 dB objetivo, máximo +12 dB) y fundido de 10 ms. No se reduce ruido ni se crean copias permanentes todavía. Las decisiones se guardan en SQLite. Eliminar una importación elimina también sus candidatos; durante análisis activo se bloquea esa acción. No hay dependencias nuevas. Los archivos previos permanecen disponibles.
+
+
+### Faster Whisper (2.1C)
+
+Detén Flask y worker. Instala la dependencia opcional en el mismo entorno virtual:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-whisper.txt
+.\.venv\Scripts\python.exe -m pip check
+.\start-studio.bat
+```
+
+En Mi voz → Fragmentos, pulsa Transcribir aprobados para encolar solo fragmentos aprobados sin texto o fallidos de esa grabación. El worker usa Faster Whisper 1.2.1, modelo multilingüe small, español y CPU INT8. La primera ejecución descarga pesos; las grabaciones no se envían a servicios externos. El modo --offline exige que el modelo esté en caché. No se modifica PyTorch explícitamente ni se necesita CUDA para Whisper. La compatibilidad de dependencias transitivas debe comprobarse con pip check.
+
+Reproduce cada referencia, corrige el texto si es necesario y marca la confirmación antes de guardar. También puedes introducir una transcripción manual sin instalar Whisper. El texto es literal, no traducción. Las transcripciones automáticas no se confirman solas. Si rechazas un fragmento, pierde la confirmación. La migración añade columnas a voice_segments sin borrar aprobaciones. La cancelación solo afecta los pendientes; el que se está procesando termina. El modelo permanece en RAM en el worker. Qwen3-TTS y los perfiles aún no se han implementado.
