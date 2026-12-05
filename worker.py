@@ -1,0 +1,88 @@
+"""Run in a separate terminal: python worker.py."""
+from contextlib import contextmanager
+from pathlib import Path
+import logging
+import os
+import time
+
+from app.config import Config
+from app.engines import kokoro_engine as engine
+from app.services.jobs import JobStore
+
+log = logging.getLogger("voice-worker")
+
+
+@contextmanager
+def worker_lock(path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as lock:
+        lock.seek(0, os.SEEK_END)
+        if lock.tell() == 0:
+            lock.write(b"0")
+            lock.flush()
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError("Ya hay un trabajador activo.") from exc
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def process_one(store):
+    job = store.claim()
+    if not job:
+        return False
+    job_id = job["id"]
+    try:
+        wav, actual = engine.synthesize(job["text"], job["voice"], job["speed"], job["device"],
+                                        should_cancel=lambda: store.cancellation_requested(job_id))
+        if store.cancellation_requested(job_id):
+            store.finish(job_id)
+            store.cleanup(job_id)
+            return True
+        store.save_audio(job_id, wav)
+        if not store.finish(job_id, actual=actual):
+            store.cleanup(job_id)
+        log.info("Trabajo finalizado: %s", job_id)
+    except engine.GenerationCanceled:
+        store.finish(job_id)
+        store.cleanup(job_id)
+    except Exception as exc:
+        log.error("Fallo de generación %s: %s", job_id, type(exc).__name__)
+        store.finish(job_id, error="Falló la síntesis. Revisa el entorno y prueba con CPU.")
+        store.cleanup(job_id)
+    return True
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if not engine.dependencies_present():
+        raise SystemExit("Instala requirements-tts.txt antes de iniciar el trabajador.")
+    store = JobStore(Config.JOB_DB, Config.AUDIO_DIR)
+    with worker_lock(Path(Config.JOB_DB).with_suffix(".lock")):
+        store.initialize()
+        store.recover_interrupted()
+        log.info("Trabajador listo. Esperando trabajos.")
+        try:
+            while True:
+                if not process_one(store):
+                    time.sleep(0.5)
+        except KeyboardInterrupt:
+            log.info("Trabajador detenido; los trabajos en curso se recuperarán al reiniciar.")
+
+
+if __name__ == "__main__":
+    main()

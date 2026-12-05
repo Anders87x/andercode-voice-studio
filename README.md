@@ -2,9 +2,9 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 1.1 — Prueba de voz Kokoro
+## Fase 1.2 — Generador asíncrono
 
-Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye una prueba WAV de hasta 250 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
+Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV en segundo plano de hasta 250 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
 
 ### Windows / PowerShell
 
@@ -27,7 +27,7 @@ Si el puerto 5001 está ocupado, cerrar el otro servidor antes de iniciar. No es
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-API: GET /api/v1/health, GET /api/v1/diagnostics, GET /api/v1/voices y POST /api/v1/preview. El diagnóstico detecta herramientas en PATH y versiones de paquetes; no confirma compatibilidad CUDA.
+API: GET /api/v1/health, GET /api/v1/diagnostics, GET /api/v1/voices, POST /api/v1/jobs, GET /api/v1/jobs/{id}, POST /api/v1/jobs/{id}/cancel y GET /api/v1/audios/{id}/download. El diagnóstico detecta herramientas en PATH y versiones de paquetes; no confirma compatibilidad CUDA.
 
 ### Ramas
 
@@ -35,7 +35,7 @@ main se conserva sin cambios hasta completar las pruebas y el merge final. Desar
 
 ### Próximo hito
 
-Validar voz y rendimiento real. Después, implementar generación asíncrona, textos largos, MP3, persistencia e historial.
+Validar la cola y cancelación. Después, textos largos, MP3, exportación e historial.
 
 
 ### Instalar motor TTS (fase 1.1)
@@ -57,4 +57,18 @@ Para CUDA, comprueba primero nvidia-smi y elige la distribución Windows/Pip/CUD
 
 La primera prueba descarga pesos y voz desde Hugging Face; necesita internet y espacio en disco. Los WAV de consola se guardan en storage/tts-test/ (ignorado por Git). Si aparece un error de eSpeak NG, comprueba espeak-ng --version y la instalación de la biblioteca nativa. Si el audio sale vacío, conserva el error de consola para diagnosticarlo.
 
-Reinicia Flask y prueba el generador web con un texto breve. La vista no persiste los audios; descárgalos si los necesitas. Es una petición síncrona de validación, no la futura cola de trabajos. Las versiones de las dependencias transitivas y la configuración GPU se fijarán después de la prueba real.
+Inicia Flask y el trabajador en terminales separadas. La cola y los WAV se guardan en el disco local. Las versiones de las dependencias transitivas y la configuración GPU se fijarán después de la prueba real.
+
+
+### Ejecutar el generador asíncrono
+
+Si ya funciona la prueba Kokoro, no reinstales dependencias. Abre dos terminales en la raíz:
+```powershell
+# Terminal 1
+.\.venv\Scripts\python.exe worker.py
+# Terminal 2
+.\.venv\Scripts\python.exe run.py
+```
+Mantén ambas abiertas. El trabajador procesa un trabajo a la vez, recupera los pendientes y marca los interrumpidos como fallidos al reiniciar. La cancelación es cooperativa; puede esperar a la descarga/carga del modelo o al fragmento actual. La barra es indeterminada durante inferencia, no estima tiempo. Recargar la misma pestaña permite recuperar un trabajo activo. La vista de historial y eliminación de archivos todavía no están disponibles.
+
+SQLite utiliza la biblioteca estándar sqlite3, sin nuevas dependencias. Base: instance/jobs.sqlite3. Audios: storage/audios/{id}.wav. Ambas rutas están ignoradas por Git. No compartas esos archivos. La API síncrona previa se retira para que no haya dos procesos de inferencia simultáneos.

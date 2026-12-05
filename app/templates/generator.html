@@ -3,8 +3,8 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/generator.css') }}">{% endblock %}
 {% block content %}
 <h1>Generar voz</h1>
-<p class="muted">Prueba Kokoro con voces en español.</p>
-<div class="notice" role="status">Fase 1.1: prueba local WAV de hasta {{ preview_limit }} caracteres. La primera generación puede descargar el modelo. Los textos largos, MP3 e historial llegarán después.</div>
+<p class="muted">Generación en segundo plano con Kokoro y voces en español.</p>
+<div class="notice" role="status">Fase 1.2: generación WAV de hasta {{ preview_limit }} caracteres. Mantén worker.py abierto en otra terminal. Los textos largos, MP3 y la vista de historial llegarán después.</div>
 {% if not installed %}<div class="alert alert-warning">Instala requirements-tts.txt y reinicia el servidor para habilitar el motor.</div>{% endif %}
 <div class="generator-grid">
   <section class="panel">
@@ -23,7 +23,9 @@
     <select id="device"><option value="auto">Automático</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select>
     <label for="format">Formato</label>
     <select id="format" disabled><option>WAV</option></select>
-    <button type="button" id="generate" data-url="{{ url_for('api.preview') }}" data-limit="{{ preview_limit }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
+    <button type="button" id="generate" data-url="{{ url_for('api.create_job') }}" data-limit="{{ preview_limit }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
+    <button type="button" id="cancel-job" class="btn btn-outline-danger w-100" hidden>Cancelar generación</button>
+    <progress id="job-progress" value="0" max="100" class="w-100 mt-3" hidden aria-label="Estado de generación"></progress>
     <p id="generation-status" class="muted small" role="status"></p>
   </section>
 </div>

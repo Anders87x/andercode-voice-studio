@@ -20,6 +20,10 @@ class EngineBusy(Exception):
     pass
 
 
+class GenerationCanceled(Exception):
+    pass
+
+
 def dependencies_present():
     return all(importlib.util.find_spec(name) is not None for name in (
         "kokoro", "torch", "soundfile", "numpy"
@@ -37,12 +41,17 @@ def validate(text, voice, speed, device):
         raise ValueError("Dispositivo no válido.")
 
 
-def synthesize(text, voice, speed=1.0, device="auto"):
+def synthesize(text, voice, speed=1.0, device="auto", should_cancel=None):
     """Return WAV bytes and actual device; only one inference at a time."""
     validate(text, voice, speed, device)
     if not _lock.acquire(blocking=False):
         raise EngineBusy("Hay otra generación en curso.")
     try:
+        def check_cancel():
+            if should_cancel and should_cancel():
+                raise GenerationCanceled("Generación cancelada.")
+
+        check_cancel()
         import numpy as np
         import soundfile as sf
         import torch
@@ -55,10 +64,12 @@ def synthesize(text, voice, speed=1.0, device="auto"):
         if actual not in _pipelines:
             _pipelines.clear()
             _pipelines[actual] = KPipeline(lang_code="e", repo_id="hexgrad/Kokoro-82M", device=actual)
+        check_cancel()
         pipeline = _pipelines[actual]
         chunks = []
         with torch.inference_mode():
             for _, phonemes, audio in pipeline(text.strip(), voice=voice, speed=float(speed)):
+                check_cancel()
                 if audio is None or not phonemes:
                     raise RuntimeError("El motor no generó audio para un fragmento.")
                 if hasattr(audio, "detach"):
@@ -74,6 +85,7 @@ def synthesize(text, voice, speed=1.0, device="auto"):
             raise RuntimeError("El audio está en silencio; revisa eSpeak NG.")
         output = io.BytesIO()
         sf.write(output, result, SAMPLE_RATE, format="WAV", subtype="PCM_16")
+        check_cancel()
         return output.getvalue(), actual
     finally:
         _lock.release()

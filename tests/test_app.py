@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from app import create_app
 from app.services.diagnostics import probe
@@ -6,7 +8,10 @@ from app.services.diagnostics import probe
 
 class AppTests(unittest.TestCase):
     def setUp(self):
-        self.client = create_app({"TESTING": True}).test_client()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.client = create_app({"TESTING": True, "JOB_DB": root / "jobs.db", "AUDIO_DIR": root / "audio"}).test_client()
 
     def test_pages(self):
         for path, heading in [
