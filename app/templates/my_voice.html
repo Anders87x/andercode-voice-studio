@@ -1,6 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Mi voz{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-imports.css') }}">{% endblock %}
 {% block content %}
-<h1>Mi voz</h1><p class="muted">Clonación de voz a partir de tus propios videos.</p>
-<section class="panel"><h2>Reservado para fase 2</h2><p>La importación de MP4, selección de referencias y clonación se desarrollarán después de estabilizar el generador. No se aceptan archivos en esta versión.</p></section>
+<h1>Mi voz</h1><p class="muted">Prepara tus grabaciones para crear un perfil de voz personal.</p>
+<div class="notice">Fase 2.1A · Importación y extracción. Todavía no se realiza clonación ni entrenamiento. Los originales no se modifican.</div>
+<section class="panel">
+  <h2>01 · Importar grabaciones</h2>
+  <p>En el Explorador de Windows, selecciona tus archivos y utiliza <strong>Copiar como ruta de acceso</strong>. Pega una ruta absoluta por línea. Se admiten MP4, MKV, WAV y MP3, hasta 10 trabajos activos y 120 minutos por archivo.</p>
+  <form id="import-form" data-url="{{ url_for('voice_imports.index') }}">
+    <label for="source-paths">Rutas locales</label>
+    <textarea id="source-paths" class="form-control" rows="5" placeholder="D:\Cursos\Clase01.mp4" required></textarea>
+    <label class="import-consent"><input type="checkbox" id="authorized" required> Confirmo que las grabaciones contienen mi voz o cuento con autorización para utilizarlas.</label>
+    <button class="btn btn-primary" id="import-submit" type="submit" disabled>Importar y extraer audio</button>
+    <p id="import-feedback" class="muted mt-3" role="status"></p>
+  </form>
+</section>
+<section class="panel">
+  <div class="d-flex align-items-center justify-content-between gap-2"><h2>02 · Biblioteca de grabaciones</h2><button type="button" class="btn btn-outline-secondary btn-sm" id="refresh-imports">Actualizar</button></div>
+  <p id="library-status" class="muted" role="status"></p>
+  <div class="table-responsive"><table class="table align-middle import-table"><thead><tr><th>Archivo original</th><th>Estado</th><th>Duración</th><th>Tamaño WAV</th><th>Acciones</th></tr></thead><tbody id="import-rows"></tbody></table></div>
+  <div class="d-flex align-items-center justify-content-between gap-2"><button class="btn btn-outline-secondary btn-sm" type="button" id="import-prev">Anterior</button><span id="import-page"></span><button class="btn btn-outline-secondary btn-sm" type="button" id="import-next">Siguiente</button></div>
+</section>
+<section class="panel" id="import-player-panel" hidden>
+  <h2>03 · Escuchar pista extraída</h2><p id="import-player-title"></p>
+  <audio id="import-player" controls preload="metadata"></audio>
+  <button class="btn btn-outline-secondary mt-3" id="close-import-player" type="button">Cerrar reproductor</button>
+</section>
+<section class="panel"><h2>Siguiente etapa</h2><p class="muted mb-0">Detectar voz, seleccionar fragmentos limpios y aprobar referencias. La extracción conserva todo el audio; todavía no elimina música, ruido ni silencios.</p></section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/voice-imports.js') }}" defer></script>{% endblock %}

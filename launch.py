@@ -9,6 +9,7 @@ import sys
 import time
 from urllib.request import urlopen
 import webbrowser
+from app.config import Config
 
 ROOT = Path(__file__).resolve().parent
 URL = "http://127.0.0.1:5001"
@@ -38,7 +39,7 @@ def main():
             try:
                 with urlopen(URL + "/api/v1/health", timeout=0.5) as response:
                     health = json.load(response)
-                if health.get("version") == "0.1.5":
+                if health.get("version") == Config.APP_VERSION:
                     break
             except (OSError, ValueError):
                 pass

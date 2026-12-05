@@ -1,0 +1,5 @@
+.import-consent{display:flex;align-items:flex-start;gap:10px;margin:16px 0;font-weight:500}
+.import-consent input{margin-top:5px;accent-color:var(--accent)}
+.import-table{min-width:650px}
+.import-table td:first-child{max-width:350px;overflow-wrap:anywhere}
+.import-actions{display:flex;flex-wrap:wrap;gap:6px}

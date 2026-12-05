@@ -2,9 +2,9 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 1.5 — Interfaz y operación local
+## Fase 2.1A — Importación de voz
 
-Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
+Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La fase 2 empieza con importación y extracción de grabaciones; aún no clona voces.
 
 ### Windows / PowerShell
 
@@ -31,11 +31,11 @@ API: GET /api/v1/health, GET /api/v1/diagnostics, GET /api/v1/voices, POST /api/
 
 ### Ramas
 
-main se conserva sin cambios hasta completar las pruebas y el merge final. Desarrollo acumulativo en feature/bootstrap. No guardar muestras, audios, videos, modelos o datos privados en Git.
+main contiene el generador 0.1.5. La fase 2 se desarrolla en feature/voice-import. No guardar muestras, audios, videos, modelos o datos privados en Git.
 
 ### Próximo hito
 
-Validar interfaz, muestras, funcionamiento offline y arranque. Merge a main solo después de aceptación.
+Validar importación y extracción antes de segmentar y transcribir.
 
 
 ### Instalar motor TTS (fase 1.1)
@@ -101,3 +101,12 @@ Tema claro/oscuro guardado en el navegador. Forma de onda basada en Web Audio (W
 Para comprobar funcionamiento offline, genera primero una muestra con cada voz mientras tienes internet. Detén el programa y ejecuta `.\start-studio.bat --offline` para configurar HF_HUB_OFFLINE=1; desconecta internet y genera audios de las tres voces. Los archivos de modelo deben estar en caché. Si falta alguno, vuelve a iniciar conectado sin --offline. No se garantiza la síntesis offline hasta validarla en el equipo.
 
 Pendiente de aceptación: pruebas de navegador, CUDA si corresponde, audios largos y MP3, migración, inicio/cierre y prueba sin Internet. No fusionar main antes de validar.
+
+
+### Mi voz — Fase 2.1A
+
+No se requieren nuevas dependencias Python. Comprueba ffmpeg y ffprobe en PATH. Detén el iniciador anterior, actualiza la rama feature/voice-import y ejecuta start-studio.bat. En Mi voz, pega las rutas absolutas de archivos propios (Explorador de Windows → Copiar como ruta de acceso, una ruta por línea), confirma autorización e importa. No se suben los MP4 al navegador ni se duplican los originales. Se extrae la primera pista de audio a WAV PCM 16 bits mono de 24 kHz. Se admiten MP4, MKV, WAV, MP3 y hasta 120 minutos por archivo; diez trabajos activos como máximo.
+
+La tabla voice_imports se crea en instance/jobs.sqlite3. Las copias de trabajo se guardan en storage/voice-imports/ bajo UUID; ambas rutas están ignoradas por Git. El mismo worker alterna trabajos de síntesis e importación. Las extracciones en cola pueden cancelarse; durante FFmpeg se espera a que termine (timeout 15 min). Si se interrumpe el proceso, al reiniciar se marcan fallidas y se limpia la copia parcial cuando sea posible. Eliminar una importación solo afecta el registro y WAV de trabajo; conserva el original.
+
+No se eliminan ruido ni silencios, ni se transcribe o clona la voz todavía. Es necesario escuchar las pistas y validar el flujo en Windows. Las rutas completas se conservan solo en la base local, no se muestran en la API. El repositorio es público: no subir grabaciones ni datos personales.

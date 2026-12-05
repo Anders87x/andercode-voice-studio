@@ -9,6 +9,7 @@ from app.config import Config
 from app.engines import kokoro_engine as engine
 from app.services.jobs import JobStore
 from app.services.audio import generate
+from app.services.voice_imports import VoiceImportStore, process_import
 
 log = logging.getLogger("voice-worker")
 
@@ -76,10 +77,15 @@ def main():
     with worker_lock(Path(Config.JOB_DB).with_suffix(".lock")):
         store.initialize()
         store.recover_interrupted()
+        imports = VoiceImportStore(Config.JOB_DB, Config.AUDIO_DIR.parent / "voice-imports")
+        imports.initialize()
+        imports.recover_interrupted()
         log.info("Trabajador listo. Esperando trabajos.")
         try:
             while True:
-                if not process_one(store):
+                generated = process_one(store)
+                imported = process_import(imports)
+                if not generated and not imported:
                     time.sleep(0.5)
         except KeyboardInterrupt:
             log.info("Trabajador detenido; los trabajos en curso se recuperarán al reiniciar.")
