@@ -51,6 +51,72 @@ class JobStore:
                 if name not in columns:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {name} {definition}")
 
+            conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            conn.execute("CREATE INDEX IF NOT EXISTS jobs_created_idx ON jobs(created_at)")
+            conn.execute("CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs(status)")
+
+    def list_jobs(self, query="", status="", fmt="", voice="", page=1, size=20):
+        clauses, params = [], []
+        if query:
+            clauses.append("instr(lower(text), lower(?)) > 0")
+            params.append(query)
+        for column, value in (("status", status), ("format", fmt), ("voice", voice)):
+            if value:
+                clauses.append(column + "=?")
+                params.append(value)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self.connect() as conn:
+            total = conn.execute("SELECT count(*) FROM jobs" + where, params).fetchone()[0]
+            pages = max(1, (total + size - 1) // size)
+            page = min(max(page, 1), pages)
+            rows = conn.execute("SELECT * FROM jobs" + where +
+                " ORDER BY created_at DESC,rowid DESC LIMIT ? OFFSET ?", [*params, size, (page-1)*size]).fetchall()
+        return [dict(row) for row in rows], total, page, pages
+
+    def file_size(self, job):
+        if job["status"] != "completed":
+            return None
+        try:
+            return self.audio_path(job["id"], job["format"]).stat().st_size
+        except (OSError, ValueError):
+            return None
+
+    def statistics(self):
+        with self.connect() as conn:
+            counts = {row[0]: row[1] for row in conn.execute("SELECT status,count(*) FROM jobs GROUP BY status")}
+            completed = [dict(row) for row in conn.execute("SELECT id,status,format FROM jobs WHERE status='completed'")]
+        sizes = [self.file_size(job) for job in completed]
+        return {"total": sum(counts.values()), "completed": counts.get("completed", 0),
+                "active": counts.get("queued", 0) + counts.get("running", 0),
+                "failed": counts.get("failed", 0), "canceled": counts.get("canceled", 0),
+                "audio_bytes": sum(size for size in sizes if size is not None),
+                "missing_files": sum(size is None for size in sizes)}
+
+    def delete(self, job_id):
+        """Only terminal jobs; a failed unlink leaves the record available to retry."""
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT status,format FROM jobs WHERE id=?", (job_id,)).fetchone()
+            if not row:
+                return False
+            if row["status"] not in TERMINAL:
+                raise ValueError("Cancela el trabajo y espera a que termine antes de eliminarlo.")
+            for path in (self.audio_path(job_id, "wav"), self.audio_path(job_id, "mp3"),
+                         self.audio_path(job_id).with_suffix(".part")):
+                path.unlink(missing_ok=True)
+            conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
+        return True
+
+    def get_settings(self):
+        with self.connect() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE key='generator_defaults'").fetchone()
+        return row[0] if row else None
+
+    def save_settings(self, value):
+        with self.connect() as conn:
+            conn.execute("INSERT INTO settings(key,value) VALUES('generator_defaults',?) "
+                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (value,))
+
     def get(self, job_id):
         with self.connect() as conn:
             row = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()

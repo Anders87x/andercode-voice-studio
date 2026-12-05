@@ -76,7 +76,7 @@ function finish(job) {
   remember(null);
   setBusy(false);
   progress.value = job.progress || 0;
-  if (job.status === "completed") {
+  if (job.status === "completed" && job.audio_url) {
     player.src = job.audio_url;
     player.hidden = false;
     download.href = job.audio_url;
@@ -85,6 +85,8 @@ function finish(job) {
     download.textContent = "Descargar " + job.format.toUpperCase();
     resultInfo.textContent = job.format.toUpperCase() + " generado · dispositivo: " + job.actual_device;
     statusText.textContent = "Audio listo.";
+  } else if (job.status === "completed") {
+    statusText.textContent = "El audio ya no está disponible en el disco.";
   } else if (job.status === "canceled") {
     statusText.textContent = "Generación cancelada.";
   } else {

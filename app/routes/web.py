@@ -1,14 +1,52 @@
 import shutil
-from flask import Blueprint, current_app, render_template
+import uuid
+from flask import Blueprint, current_app, render_template, request, abort
 from ..engines.kokoro_engine import VOICES, dependencies_present
 from ..services.audio import MAX_TEXT
+from ..services.preferences import load_preferences
 
 web = Blueprint("web", __name__)
 
 
+@web.before_request
+def local_web():
+    if request.host.split(":")[0] not in ("localhost", "127.0.0.1"):
+        abort(403)
+
+
+@web.after_request
+def private_pages(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def store():
+    return current_app.extensions["voice_jobs"]
+
+
 @web.get("/")
 def generator():
-    return render_template("generator.html", max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]), voices=VOICES, installed=dependencies_present(), mp3_available=bool(shutil.which("ffmpeg")))
+    prefs = load_preferences(store())
+    text = ""
+    notice = ""
+    job_id = request.args.get("job")
+    if job_id:
+        try:
+            job = store().get(str(uuid.UUID(job_id)))
+        except ValueError:
+            job = None
+        if not job:
+            abort(404)
+        text = job["text"]
+        prefs = {key: job[key] for key in prefs}
+        notice = "Texto y opciones recuperados del historial. Generar creará un nuevo trabajo."
+    mp3_available = bool(shutil.which("ffmpeg"))
+    if prefs["format"] == "mp3" and not mp3_available:
+        prefs["format"] = "wav"
+        notice += " FFmpeg no disponible: se seleccionó WAV."
+    return render_template("generator.html", max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]),
+                           voices=VOICES, installed=dependencies_present(), mp3_available=mp3_available,
+                           prefs=prefs, initial_text=text, edit_notice=notice)
 
 
 @web.get("/voices")
@@ -18,12 +56,12 @@ def voices():
 
 @web.get("/history")
 def history():
-    return render_template("history.html")
+    return render_template("history.html", voices=VOICES)
 
 
 @web.get("/settings")
 def settings():
-    return render_template("settings.html")
+    return render_template("settings.html", voices=VOICES, prefs=load_preferences(store()))
 
 
 @web.get("/my-voice")

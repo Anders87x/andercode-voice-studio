@@ -2,7 +2,7 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 1.3 — Textos largos y exportación
+## Fase 1.4 — Historial y preferencias
 
 Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
 
@@ -35,7 +35,7 @@ main se conserva sin cambios hasta completar las pruebas y el merge final. Desar
 
 ### Próximo hito
 
-Validar textos largos y exportación. Después, historial y configuración.
+Validar historial y preferencias. Después, mejoras UX/UI y funcionamiento offline.
 
 
 ### Instalar motor TTS (fase 1.1)
@@ -69,7 +69,7 @@ Si ya funciona la prueba Kokoro, no reinstales dependencias. Abre dos terminales
 # Terminal 2
 .\.venv\Scripts\python.exe run.py
 ```
-Mantén ambas abiertas. El trabajador procesa un trabajo a la vez, recupera los pendientes y marca los interrumpidos como fallidos al reiniciar. La cancelación es cooperativa; puede esperar a la descarga/carga del modelo o al fragmento actual. La barra refleja fragmentos procesados: 95% durante unión/exportación, 100% cuando el archivo está listo. Recargar la misma pestaña permite recuperar un trabajo activo. La vista de historial y eliminación de archivos todavía no están disponibles.
+Mantén ambas abiertas. El trabajador procesa un trabajo a la vez, recupera los pendientes y marca los interrumpidos como fallidos al reiniciar. La cancelación es cooperativa; puede esperar a la descarga/carga del modelo o al fragmento actual. La barra refleja fragmentos procesados: 95% durante unión/exportación, 100% cuando el archivo está listo. Recargar la misma pestaña permite recuperar un trabajo activo. El historial permite recuperar, escuchar, descargar, regenerar y eliminar trabajos terminados.
 
 SQLite utiliza la biblioteca estándar sqlite3, sin nuevas dependencias. Base: instance/jobs.sqlite3. Audios: storage/audios/{id}.wav o .mp3. Ambas rutas están ignoradas por Git. No compartas esos archivos. La API síncrona previa se retira para que no haya dos procesos de inferencia simultáneos.
 
@@ -81,3 +81,12 @@ No hay nuevas dependencias Python. Para MP3, instala FFmpeg con libmp3lame y com
 El límite inicial es 10.000 caracteres. Los textos se dividen preferentemente por oraciones y palabras en fragmentos de hasta 250 caracteres. Las líneas nuevas se consideran separadores de párrafo; se añade la pausa seleccionada únicamente entre ellos. El progreso refleja fragmentos completos, no tiempo restante. La cancelación durante la exportación espera a que FFmpeg termine o alcance su timeout de 180 segundos.
 
 Importa TXT UTF-8 desde el navegador; no se sube el archivo, solo se utiliza el texto al generar. El volumen se aplica a PCM antes de exportar; valores superiores al 100% pueden causar saturación. MP3 utiliza 128 kbps. La migración SQLite agrega columnas con valores por defecto y conserva los trabajos WAV anteriores. Detén ambos procesos antes de actualizar.
+
+
+### Historial y preferencias (fase 1.4)
+
+Detén ambos procesos antes de actualizar. La inicialización crea la tabla settings y dos índices sin eliminar registros anteriores. Historial ofrece búsqueda por texto, filtros de voz/estado/formato, paginación, actualización automática mientras hay trabajos activos, reproducción, descarga, edición y regeneración con las opciones originales. Eliminar un trabajo terminal borra su texto, registro y audio; es irreversible. No se permite borrar trabajos activos: cancélalos primero. Si Windows tiene un archivo abierto, cierra el reproductor y reintenta.
+
+Configuración guarda los valores predeterminados del generador en SQLite. No cambia los trabajos ya creados. Si FFmpeg no está disponible, el generador usa WAV al abrirse aunque la preferencia guardada sea MP3. Las estadísticas cuentan bytes de audios registrados existentes, no toda la carpeta storage. No hay nuevas dependencias Python.
+
+Se utiliza una tabla nativa con paginación y filtros en el servidor, sin DataTables por ahora, para no agregar otra dependencia CDN. Se mantiene el diseño básico hasta la fase 1.5.

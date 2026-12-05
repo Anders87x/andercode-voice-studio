@@ -1,7 +1,8 @@
 import shutil
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from ..services.diagnostics import get_diagnostics
-from ..services.jobs import QueueFull
+from ..services.jobs import QueueFull, TERMINAL
+from ..services.preferences import load_preferences, save_preferences, DEFAULTS
 from ..services.audio import validate_options, MAX_TEXT
 from ..engines import kokoro_engine as engine
 
@@ -15,7 +16,7 @@ def local_api():
     origin = request.headers.get("Origin")
     if origin and origin != request.host_url.rstrip("/"):
         return jsonify(error="Origen no permitido."), 403
-    if request.method == "POST" and request.headers.get("X-Voice-Studio") != "jobs":
+    if request.method in ("POST", "PUT", "DELETE") and request.headers.get("X-Voice-Studio") != "jobs":
         return jsonify(error="Solicitud no permitida."), 403
 
 
@@ -31,7 +32,7 @@ def store():
 
 def public_job(job):
     result = {key: job[key] for key in ("id", "status", "progress", "cancel_requested", "actual_device", "error", "created_at", "updated_at", "format", "chunks_done", "chunks_total")}
-    if job["status"] == "completed":
+    if job["status"] == "completed" and store().file_size(job) is not None:
         result["audio_url"] = url_for("api.download", job_id=job["id"])
     return result
 
@@ -57,18 +58,79 @@ def voices():
                    dependencies_present=engine.dependencies_present())
 
 
-@api.post("/jobs")
-def create_job():
+@api.get("/history")
+def history():
+    query = request.args.get("q", "")[:200].strip()
+    status = request.args.get("status", "")
+    fmt = request.args.get("format", "")
+    voice = request.args.get("voice", "")
+    if status not in ("", "queued", "running", *TERMINAL) or fmt not in ("", "wav", "mp3") or voice not in ("", *engine.VOICE_IDS):
+        return jsonify(error="Filtro inválido."), 400
+    try:
+        page = max(1, min(1000000, int(request.args.get("page", 1))))
+        size = int(request.args.get("size", 20))
+        if size not in (10, 20, 50):
+            raise ValueError()
+    except ValueError:
+        return jsonify(error="Paginación inválida."), 400
+    rows, total, page, pages = store().list_jobs(query, status, fmt, voice, page, size)
+    result = []
+    for row in rows:
+        item = public_job(row)
+        item.update(text_preview=row["text"][:160], text_length=len(row["text"]),
+                    voice=row["voice"], speed=row["speed"], device=row["device"],
+                    volume=row["volume"], pause_ms=row["pause_ms"], size_bytes=store().file_size(row),
+                    edit_url=url_for("web.generator", job=row["id"]),
+                    delete_url=url_for("api.delete_job", job_id=row["id"]),
+                    retry_url=url_for("api.retry_job", job_id=row["id"]),
+                    cancel_url=url_for("api.cancel_job", job_id=row["id"]))
+        result.append(item)
+    return jsonify(items=result, total=total, page=page, pages=pages, stats=store().statistics())
+
+
+@api.get("/settings")
+def get_settings():
+    return jsonify(values=load_preferences(store()), defaults=DEFAULTS)
+
+
+@api.put("/settings")
+def update_settings():
     if not request.is_json:
         return jsonify(error="Se requiere JSON."), 415
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify(error="JSON inválido."), 400
-    text, voice = data.get("text"), data.get("voice")
-    speed, device = data.get("speed", 1.0), data.get("device", "auto")
     try:
-        fmt, volume, pause_ms = data.get("format", "wav"), data.get("volume", 100), data.get("pause_ms", 400)
-        validate_options(text, voice, speed, device, fmt, volume, pause_ms, min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]))
+        values = save_preferences(store(), request.get_json(silent=True))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return jsonify(values=values, defaults=DEFAULTS)
+
+
+@api.delete("/jobs/<uuid:job_id>")
+def delete_job(job_id):
+    try:
+        if not store().delete(str(job_id)):
+            return jsonify(error="Trabajo no encontrado."), 404
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 409
+    except OSError:
+        return jsonify(error="No se pudo eliminar el archivo. Cierra el reproductor y vuelve a intentar."), 409
+    return jsonify(deleted=True)
+
+
+@api.post("/jobs/<uuid:job_id>/retry")
+def retry_job(job_id):
+    old = store().get(str(job_id))
+    if not old:
+        return jsonify(error="Trabajo no encontrado."), 404
+    if old["status"] not in TERMINAL:
+        return jsonify(error="El trabajo todavía está activo."), 409
+    return enqueue_payload(old["text"], old["voice"], old["speed"], old["device"],
+                           old["format"], old["volume"], old["pause_ms"])
+
+
+def enqueue_payload(text, voice, speed, device, fmt, volume, pause_ms):
+    try:
+        validate_options(text, voice, speed, device, fmt, volume, pause_ms,
+                         min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]))
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     if fmt == "mp3" and not shutil.which("ffmpeg"):
@@ -83,6 +145,19 @@ def create_job():
     result["status_url"] = url_for("api.job_status", job_id=job["id"])
     result["cancel_url"] = url_for("api.cancel_job", job_id=job["id"])
     return jsonify(result), 202
+
+
+@api.post("/jobs")
+def create_job():
+    if not request.is_json:
+        return jsonify(error="Se requiere JSON."), 415
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="JSON inválido."), 400
+    text, voice = data.get("text"), data.get("voice")
+    speed, device = data.get("speed", 1.0), data.get("device", "auto")
+    return enqueue_payload(text, voice, speed, device, data.get("format", "wav"),
+                           data.get("volume", 100), data.get("pause_ms", 400))
 
 
 @api.get("/jobs/<uuid:job_id>")

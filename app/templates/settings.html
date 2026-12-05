@@ -1,7 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Configuración{% endblock %}
 {% block content %}
-<h1>Configuración</h1><p class="muted">Comprueba el entorno antes de instalar los modelos.</p>
+<h1>Configuración</h1><p class="muted">Personaliza el generador y comprueba el entorno local.</p>
+<section class="panel">
+  <h2>Preferencias del generador</h2>
+  <p>Valores predeterminados para nuevas narraciones. No modifican trabajos existentes.</p>
+  <form id="preferences" data-url="{{ url_for('api.get_settings') }}">
+    <div class="row g-3">
+      <div class="col-md-4"><label for="default-voice">Voz</label><select id="default-voice" name="voice" class="form-select">{% for voice in voices %}<option value="{{ voice.id }}">{{ voice.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label for="default-device">Dispositivo</label><select id="default-device" name="device" class="form-select"><option value="auto">Automático</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></div>
+      <div class="col-md-4"><label for="default-format">Formato</label><select id="default-format" name="format" class="form-select"><option value="wav">WAV</option><option value="mp3">MP3 (requiere FFmpeg)</option></select></div>
+      <div class="col-md-4"><label for="default-speed">Velocidad (0.5–2)</label><input id="default-speed" name="speed" class="form-control" type="number" min="0.5" max="2" step="0.1" required></div>
+      <div class="col-md-4"><label for="default-volume">Volumen (%)</label><input id="default-volume" name="volume" class="form-control" type="number" min="0" max="200" step="5" required></div>
+      <div class="col-md-4"><label for="default-pause">Pausa (ms)</label><input id="default-pause" name="pause_ms" class="form-control" type="number" min="0" max="2000" step="100" required></div>
+    </div>
+    <div class="mt-3 d-flex gap-2"><button class="btn btn-primary" type="submit" id="save-defaults" disabled>Guardar preferencias</button><button class="btn btn-outline-secondary" id="reset-defaults" type="button" disabled>Restablecer valores</button></div>
+    <p id="preferences-status" role="status" class="muted mt-2"></p>
+  </form>
+</section>
 <section class="panel">
   <h2>Diagnóstico local</h2>
   <p>Verifica Python, FFmpeg, eSpeak NG, NVIDIA y las dependencias de IA. Detectar NVIDIA no confirma que CUDA funcione en PyTorch.</p>
