@@ -1,6 +1,8 @@
+import shutil
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from ..services.diagnostics import get_diagnostics
 from ..services.jobs import QueueFull
+from ..services.audio import validate_options, MAX_TEXT
 from ..engines import kokoro_engine as engine
 
 api = Blueprint("api", __name__)
@@ -28,7 +30,7 @@ def store():
 
 
 def public_job(job):
-    result = {key: job[key] for key in ("id", "status", "progress", "cancel_requested", "actual_device", "error", "created_at", "updated_at")}
+    result = {key: job[key] for key in ("id", "status", "progress", "cancel_requested", "actual_device", "error", "created_at", "updated_at", "format", "chunks_done", "chunks_total")}
     if job["status"] == "completed":
         result["audio_url"] = url_for("api.download", job_id=job["id"])
     return result
@@ -50,6 +52,8 @@ def diagnostics():
 def voices():
     return jsonify(voices=engine.VOICES, engine="kokoro",
                    preview_limit=engine.PREVIEW_LIMIT,
+                   max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]),
+                   mp3_available=bool(shutil.which("ffmpeg")),
                    dependencies_present=engine.dependencies_present())
 
 
@@ -63,13 +67,16 @@ def create_job():
     text, voice = data.get("text"), data.get("voice")
     speed, device = data.get("speed", 1.0), data.get("device", "auto")
     try:
-        engine.validate(text, voice, speed, device)
+        fmt, volume, pause_ms = data.get("format", "wav"), data.get("volume", 100), data.get("pause_ms", 400)
+        validate_options(text, voice, speed, device, fmt, volume, pause_ms, min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]))
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
+    if fmt == "mp3" and not shutil.which("ffmpeg"):
+        return jsonify(error="FFmpeg no encontrado. Instálalo o selecciona WAV."), 503
     if not engine.dependencies_present():
         return jsonify(error="Instala requirements-tts.txt y reinicia Flask."), 503
     try:
-        job = store().enqueue(text.strip(), voice, speed, device)
+        job = store().enqueue(text.strip(), voice, speed, device, fmt, volume, pause_ms)
     except QueueFull as exc:
         return jsonify(error=str(exc)), 429
     result = public_job(job)
@@ -99,10 +106,11 @@ def download(job_id):
     job = store().get(str(job_id))
     if not job or job["status"] != "completed":
         return jsonify(error="Audio no disponible."), 404
-    path = store().audio_path(str(job_id))
+    path = store().audio_path(str(job_id), job["format"])
     if not path.is_file():
         return jsonify(error="Archivo no encontrado."), 404
-    return send_file(path, mimetype="audio/wav", download_name=f"andercode-{job_id}.wav")
+    fmt = job["format"]
+    return send_file(path, mimetype="audio/mpeg" if fmt == "mp3" else "audio/wav", download_name=f"andercode-{job_id}.{fmt}")
 
 
 @api.post("/preview")

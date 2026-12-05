@@ -30,6 +30,7 @@ class JobStore:
 
     def initialize(self):
         with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             conn.execute("""CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY, text TEXT NOT NULL, voice TEXT NOT NULL,
                 speed REAL NOT NULL, device TEXT NOT NULL,
@@ -39,21 +40,31 @@ class JobStore:
                 created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
                 updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
             )""")
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(jobs)")}
+            for name, definition in (
+                ("format", "TEXT NOT NULL DEFAULT 'wav'"),
+                ("volume", "REAL NOT NULL DEFAULT 100"),
+                ("pause_ms", "INTEGER NOT NULL DEFAULT 400"),
+                ("chunks_done", "INTEGER NOT NULL DEFAULT 0"),
+                ("chunks_total", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {name} {definition}")
 
     def get(self, job_id):
         with self.connect() as conn:
             row = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
             return dict(row) if row else None
 
-    def enqueue(self, text, voice, speed, device):
+    def enqueue(self, text, voice, speed, device, fmt='wav', volume=100, pause_ms=400):
         job_id = str(uuid.uuid4())
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             count = conn.execute("SELECT count(*) FROM jobs WHERE status IN ('queued','running')").fetchone()[0]
             if count >= MAX_PENDING:
                 raise QueueFull("La cola está llena. Espera a que termine un trabajo.")
-            conn.execute("INSERT INTO jobs(id,text,voice,speed,device,status) VALUES(?,?,?,?,?,'queued')",
-                         (job_id, text, voice, speed, device))
+            conn.execute("INSERT INTO jobs(id,text,voice,speed,device,format,volume,pause_ms,status) VALUES(?,?,?,?,?,?,?,?,'queued')",
+                         (job_id, text, voice, speed, device, fmt, volume, pause_ms))
         return self.get(job_id)
 
     def claim(self):
@@ -62,9 +73,15 @@ class JobStore:
             row = conn.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY created_at,rowid LIMIT 1").fetchone()
             if not row:
                 return None
-            conn.execute("""UPDATE jobs SET status='running',progress=10,
+            conn.execute("""UPDATE jobs SET status='running',progress=0,
                          updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?""", (row["id"],))
         return self.get(row["id"])
+
+    def update_progress(self, job_id, done, total):
+        with self.connect() as conn:
+            conn.execute("""UPDATE jobs SET chunks_done=?,chunks_total=?,progress=?,
+                updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='running'""",
+                (done, total, min(95, int(95 * done / total)), job_id))
 
     def cancel(self, job_id):
         with self.connect() as conn:
@@ -81,13 +98,13 @@ class JobStore:
     def finish(self, job_id, actual=None, error=None):
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute("SELECT status,cancel_requested FROM jobs WHERE id=?", (job_id,)).fetchone()
+            row = conn.execute("SELECT status,cancel_requested,progress FROM jobs WHERE id=?", (job_id,)).fetchone()
             if not row or row["status"] != "running":
                 return False
             status = "canceled" if row["cancel_requested"] else ("failed" if error else "completed")
             conn.execute("""UPDATE jobs SET status=?,progress=?,actual_device=?,error=?,
                 updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?""",
-                (status, 100 if status == "completed" else 10, actual if status == "completed" else None,
+                (status, 100 if status == "completed" else row["progress"], actual if status == "completed" else None,
                  error if status == "failed" else None, job_id))
         return status == "completed"
 
@@ -102,22 +119,23 @@ class JobStore:
         for job_id in ids:
             self.cleanup(job_id)
 
-    def audio_path(self, job_id):
+    def audio_path(self, job_id, fmt="wav"):
         # Only canonical UUIDs, never paths supplied by the client.
         if str(uuid.UUID(job_id)) != job_id:
             raise ValueError("ID inválido")
-        return self.audio_dir / (job_id + ".wav")
+        if fmt not in ("wav", "mp3"):
+            raise ValueError("Formato inválido")
+        return self.audio_dir / (job_id + "." + fmt)
 
     def cleanup(self, job_id):
-        path = self.audio_path(job_id)
-        for item in (path, path.with_suffix(".part")):
+        for item in (self.audio_path(job_id, "wav"), self.audio_path(job_id, "mp3"), self.audio_path(job_id).with_suffix(".part")):
             try:
                 item.unlink(missing_ok=True)
             except OSError:
                 pass
 
-    def save_audio(self, job_id, wav):
-        path = self.audio_path(job_id)
+    def save_audio(self, job_id, wav, fmt="wav"):
+        path = self.audio_path(job_id, fmt)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".part")
         temporary.write_bytes(wav)

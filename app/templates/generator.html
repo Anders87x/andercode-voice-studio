@@ -4,11 +4,14 @@
 {% block content %}
 <h1>Generar voz</h1>
 <p class="muted">Generación en segundo plano con Kokoro y voces en español.</p>
-<div class="notice" role="status">Fase 1.2: generación WAV de hasta {{ preview_limit }} caracteres. Mantén worker.py abierto en otra terminal. Los textos largos, MP3 y la vista de historial llegarán después.</div>
+<div class="notice" role="status">Fase 1.3: hasta {{ max_text }} caracteres, divididos automáticamente en fragmentos. Mantén worker.py abierto en otra terminal.</div>
 {% if not installed %}<div class="alert alert-warning">Instala requirements-tts.txt y reinicia el servidor para habilitar el motor.</div>{% endif %}
 <div class="generator-grid">
   <section class="panel">
     <h2>Editor de texto</h2>
+    <label for="txt-import">Importar archivo TXT (UTF-8)</label>
+    <input id="txt-import" type="file" class="form-control mb-3" accept=".txt,text/plain">
+    <p id="import-status" class="small muted" role="status"></p>
     <label for="script">Texto de narración</label>
     <textarea id="script" maxlength="{{ max_text }}" rows="12" placeholder="Escribe aquí el texto que quieres narrar..."></textarea>
     <div class="editor-footer"><button type="button" id="clear-text" class="btn btn-outline-secondary">Limpiar</button><span id="counter" aria-live="polite">0 / {{ max_text }}</span></div>
@@ -22,13 +25,17 @@
     <label for="device">Procesamiento</label>
     <select id="device"><option value="auto">Automático</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select>
     <label for="format">Formato</label>
-    <select id="format" disabled><option>WAV</option></select>
-    <button type="button" id="generate" data-url="{{ url_for('api.create_job') }}" data-limit="{{ preview_limit }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
+    <select id="format"><option value="wav">WAV</option><option value="mp3" {% if not mp3_available %}disabled{% endif %}>MP3 · 128 kbps{% if not mp3_available %} (requiere FFmpeg){% endif %}</option></select>
+    <label for="volume">Volumen: <output id="volume-value">100%</output></label>
+    <input id="volume" type="range" class="w-100" min="0" max="200" step="5" value="100">
+    <label for="pause-ms">Pausa entre párrafos: <output id="pause-value">400 ms</output></label>
+    <input id="pause-ms" type="range" class="w-100" min="0" max="2000" step="100" value="400">
+    <button type="button" id="generate" data-url="{{ url_for('api.create_job') }}" data-limit="{{ max_text }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
     <button type="button" id="cancel-job" class="btn btn-outline-danger w-100" hidden>Cancelar generación</button>
     <progress id="job-progress" value="0" max="100" class="w-100 mt-3" hidden aria-label="Estado de generación"></progress>
     <p id="generation-status" class="muted small" role="status"></p>
   </section>
 </div>
-<section class="panel output-panel"><h2>Resultado</h2><p id="result-info" class="muted">Los audios generados aparecerán aquí.</p><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download="andercode-preview.wav" hidden>Descargar WAV</a></section>
+<section class="panel output-panel"><h2>Resultado</h2><p id="result-info" class="muted">Los audios generados aparecerán aquí.</p><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/generator.js') }}" defer></script>{% endblock %}

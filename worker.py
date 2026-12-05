@@ -8,6 +8,7 @@ import time
 from app.config import Config
 from app.engines import kokoro_engine as engine
 from app.services.jobs import JobStore
+from app.services.audio import generate
 
 log = logging.getLogger("voice-worker")
 
@@ -47,13 +48,13 @@ def process_one(store):
         return False
     job_id = job["id"]
     try:
-        wav, actual = engine.synthesize(job["text"], job["voice"], job["speed"], job["device"],
-                                        should_cancel=lambda: store.cancellation_requested(job_id))
+        wav, actual = generate(job, lambda done, total: store.update_progress(job_id, done, total),
+                               lambda: store.cancellation_requested(job_id), synthesize=engine.synthesize)
         if store.cancellation_requested(job_id):
             store.finish(job_id)
             store.cleanup(job_id)
             return True
-        store.save_audio(job_id, wav)
+        store.save_audio(job_id, wav, job["format"])
         if not store.finish(job_id, actual=actual):
             store.cleanup(job_id)
         log.info("Trabajo finalizado: %s", job_id)
@@ -62,7 +63,7 @@ def process_one(store):
         store.cleanup(job_id)
     except Exception as exc:
         log.error("Fallo de generación %s: %s", job_id, type(exc).__name__)
-        store.finish(job_id, error="Falló la síntesis. Revisa el entorno y prueba con CPU.")
+        store.finish(job_id, error="Falló la síntesis o exportación. Revisa FFmpeg si elegiste MP3 y prueba con CPU.")
         store.cleanup(job_id)
     return True
 

@@ -33,6 +33,26 @@ speed.addEventListener("input", () => {
   document.getElementById("speed-value").textContent = Number(speed.value).toFixed(1) + "x";
 });
 updateCounter();
+const volume = document.getElementById("volume");
+const pause = document.getElementById("pause-ms");
+volume.addEventListener("input", () => document.getElementById("volume-value").textContent = volume.value + "%");
+pause.addEventListener("input", () => document.getElementById("pause-value").textContent = pause.value + " ms");
+const importInput = document.getElementById("txt-import");
+const importStatus = document.getElementById("import-status");
+importInput.addEventListener("change", async () => {
+  const file = importInput.files[0];
+  if (!file) return;
+  try {
+    if (!/\.txt$/i.test(file.name) || file.size > 100000) throw new Error("Selecciona un TXT UTF-8 de hasta 100 KB.");
+    const value = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+    if (value.length > editor.maxLength) throw new Error("El archivo supera el límite de caracteres. No se ha truncado.");
+    if (editor.value && !window.confirm("¿Reemplazar el texto actual?")) return;
+    editor.value = value;
+    updateCounter();
+    importStatus.textContent = "Archivo importado correctamente.";
+  } catch (error) { importStatus.textContent = error.message; }
+  finally { importInput.value = ""; }
+});
 
 async function jsonRequest(url, options) {
   const response = await fetch(url, {cache: "no-store", ...options});
@@ -61,7 +81,9 @@ function finish(job) {
     player.hidden = false;
     download.href = job.audio_url;
     download.hidden = false;
-    resultInfo.textContent = "WAV generado · dispositivo: " + job.actual_device;
+    download.download = "andercode-" + job.id + "." + job.format;
+    download.textContent = "Descargar " + job.format.toUpperCase();
+    resultInfo.textContent = job.format.toUpperCase() + " generado · dispositivo: " + job.actual_device;
     statusText.textContent = "Audio listo.";
   } else if (job.status === "canceled") {
     statusText.textContent = "Generación cancelada.";
@@ -80,14 +102,12 @@ async function poll() {
       finish(job);
       return;
     }
-    // Indeterminate while synthesis runs; no invented percentage.
-    if (job.status === "running") progress.removeAttribute("value");
-    else progress.value = 0;
+    progress.value = job.progress || 0;
     cancel.disabled = Boolean(job.cancel_requested);
     statusText.textContent = job.cancel_requested
       ? "Cancelación solicitada. Esperando a que termine el fragmento actual..."
       : job.status === "queued" ? "En cola. Comprueba que worker.py está abierto."
-      : "Generando audio en segundo plano...";
+      : job.chunks_total ? "Fragmentos: " + job.chunks_done + "/" + job.chunks_total + " · " + job.progress + "% (95% = exportando)" : "Preparando el primer fragmento...";
   } catch (error) {
     if (active !== current) return;
     if (error.status === 404) {
@@ -112,7 +132,8 @@ button.addEventListener("click", async () => {
     const job = await jsonRequest(button.dataset.url, {
       method:"POST", headers,
       body:JSON.stringify({text, voice:document.getElementById("voice").value,
-        speed:Number(speed.value), device:document.getElementById("device").value})
+        speed:Number(speed.value), device:document.getElementById("device").value,
+        format:document.getElementById("format").value, volume:Number(volume.value), pause_ms:Number(pause.value)})
     });
     active = {id:job.id,status_url:job.status_url,cancel_url:job.cancel_url};
     remember(active);

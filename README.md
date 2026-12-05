@@ -2,9 +2,9 @@
 
 Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
 
-## Fase 1.2 — Generador asíncrono
+## Fase 1.3 — Textos largos y exportación
 
-Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV en segundo plano de hasta 250 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
+Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La clonación de voz está reservada para fase 2.
 
 ### Windows / PowerShell
 
@@ -35,7 +35,7 @@ main se conserva sin cambios hasta completar las pruebas y el merge final. Desar
 
 ### Próximo hito
 
-Validar la cola y cancelación. Después, textos largos, MP3, exportación e historial.
+Validar textos largos y exportación. Después, historial y configuración.
 
 
 ### Instalar motor TTS (fase 1.1)
@@ -69,6 +69,15 @@ Si ya funciona la prueba Kokoro, no reinstales dependencias. Abre dos terminales
 # Terminal 2
 .\.venv\Scripts\python.exe run.py
 ```
-Mantén ambas abiertas. El trabajador procesa un trabajo a la vez, recupera los pendientes y marca los interrumpidos como fallidos al reiniciar. La cancelación es cooperativa; puede esperar a la descarga/carga del modelo o al fragmento actual. La barra es indeterminada durante inferencia, no estima tiempo. Recargar la misma pestaña permite recuperar un trabajo activo. La vista de historial y eliminación de archivos todavía no están disponibles.
+Mantén ambas abiertas. El trabajador procesa un trabajo a la vez, recupera los pendientes y marca los interrumpidos como fallidos al reiniciar. La cancelación es cooperativa; puede esperar a la descarga/carga del modelo o al fragmento actual. La barra refleja fragmentos procesados: 95% durante unión/exportación, 100% cuando el archivo está listo. Recargar la misma pestaña permite recuperar un trabajo activo. La vista de historial y eliminación de archivos todavía no están disponibles.
 
-SQLite utiliza la biblioteca estándar sqlite3, sin nuevas dependencias. Base: instance/jobs.sqlite3. Audios: storage/audios/{id}.wav. Ambas rutas están ignoradas por Git. No compartas esos archivos. La API síncrona previa se retira para que no haya dos procesos de inferencia simultáneos.
+SQLite utiliza la biblioteca estándar sqlite3, sin nuevas dependencias. Base: instance/jobs.sqlite3. Audios: storage/audios/{id}.wav o .mp3. Ambas rutas están ignoradas por Git. No compartas esos archivos. La API síncrona previa se retira para que no haya dos procesos de inferencia simultáneos.
+
+
+### Textos largos y exportación (fase 1.3)
+
+No hay nuevas dependencias Python. Para MP3, instala FFmpeg con libmp3lame y comprueba `ffmpeg -version` y `ffmpeg -encoders`. WAV funciona sin FFmpeg. Reinicia las dos terminales después de actualizar.
+
+El límite inicial es 10.000 caracteres. Los textos se dividen preferentemente por oraciones y palabras en fragmentos de hasta 250 caracteres. Las líneas nuevas se consideran separadores de párrafo; se añade la pausa seleccionada únicamente entre ellos. El progreso refleja fragmentos completos, no tiempo restante. La cancelación durante la exportación espera a que FFmpeg termine o alcance su timeout de 180 segundos.
+
+Importa TXT UTF-8 desde el navegador; no se sube el archivo, solo se utiliza el texto al generar. El volumen se aplica a PCM antes de exportar; valores superiores al 100% pueden causar saturación. MP3 utiliza 128 kbps. La migración SQLite agrega columnas con valores por defecto y conserva los trabajos WAV anteriores. Detén ambos procesos antes de actualizar.
