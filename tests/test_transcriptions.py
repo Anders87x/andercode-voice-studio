@@ -70,3 +70,16 @@ class TranscriptionTests(unittest.TestCase):
             self.assertTrue(transcriptions.process_one(self.store))
         self.assertEqual(segments.get_clip(self.store,self.approved)["transcript_status"],"failed")
         self.assertEqual(transcriptions.enqueue(self.store,self.item),1)
+
+    def test_pyav_diagnostic(self):
+        message = transcriptions.diagnostic_message(TypeError("open() got an unexpected keyword argument 'metadata_errors'"))
+        self.assertIn("av<19", message)
+
+    @patch("app.services.transcriptions.version", side_effect=lambda name: {"av":"19.0.2","faster-whisper":"1.2.1"}[name])
+    def test_incompatible_decoder(self, mocked):
+        with self.assertRaisesRegex(RuntimeError, "metadata_errors"):
+            transcriptions.check_decoder_version()
+
+    @patch("app.services.transcriptions.version", return_value="18.1.0")
+    def test_compatible_decoder(self, mocked):
+        transcriptions.check_decoder_version()

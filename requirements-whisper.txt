@@ -1,2 +1,4 @@
 # Optional transcription engine, independent of the Kokoro requirements.
 faster-whisper==1.2.1
+# Faster Whisper 1.2.1 uses av.open(metadata_errors=...), removed in PyAV 19.
+av>=11,<19

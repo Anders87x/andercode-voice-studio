@@ -1,5 +1,6 @@
 """Persistent transcription of manually approved local reference clips."""
 import importlib.util
+from importlib.metadata import version, PackageNotFoundError
 import io
 import logging
 import os
@@ -14,6 +15,28 @@ _model = None
 
 def available():
     return importlib.util.find_spec("faster_whisper") is not None
+
+
+def diagnostic_message(exc):
+    detail = str(exc).lower()
+    if "metadata_errors" in detail:
+        return "PyAV incompatible con Faster Whisper 1.2.1. Instala requirements-whisper.txt de nuevo (av<19)."
+    if isinstance(exc, (ImportError, ModuleNotFoundError)) or "dll load failed" in detail or "winerror 126" in detail:
+        return "No se pudo importar una dependencia de Whisper. Ejecuta scripts.test_whisper para ver el error."
+    if any(word in detail for word in ("offline", "localentrynotfound", "connection", "certificate", "huggingface", "snapshot")) or type(exc).__name__ in ("LocalEntryNotFoundError", "HfHubHTTPError"):
+        return "No se pudo acceder al modelo Whisper. Comprueba conexión, caché y modo offline."
+    if "no se obtuvo una transcripción válida" in detail:
+        return "No se detectó texto válido. Escucha el fragmento o introduce el texto manualmente."
+    return "No se pudo transcribir (" + type(exc).__name__ + "). Revisa el detalle en la consola o ejecuta scripts.test_whisper."
+
+
+def check_decoder_version():
+    try:
+        installed = version("av")
+    except PackageNotFoundError as exc:
+        raise RuntimeError("PyAV no instalado.") from exc
+    if int(installed.split(".")[0]) >= 19 and version("faster-whisper") == "1.2.1":
+        raise RuntimeError("PyAV incompatible: metadata_errors eliminado. Instala av<19.")
 
 
 def initialize(conn):
@@ -59,6 +82,7 @@ def transcribe(wav):
     global _model
     if not available():
         raise RuntimeError("Faster Whisper no está instalado.")
+    check_decoder_version()
     if _model is None:
         from faster_whisper import WhisperModel
         offline = os.environ.get("HF_HUB_OFFLINE", "").upper() in ("1", "TRUE", "YES", "ON")
@@ -88,11 +112,12 @@ def process_one(store):
                 transcript_confirmed=0,transcript_error=NULL,transcript_model=?
                 WHERE id=? AND transcript_status='running'""", (text, MODEL, clip["id"]))
     except Exception as exc:
-        log.error("Transcripción fallida: %s (%s)", clip["id"], type(exc).__name__)
+        # Local console only. Traceback is not returned to the browser or uploaded.
+        log.exception("Transcripción fallida: %s", clip["id"])
+        message = diagnostic_message(exc)
         with store.database.connect() as conn:
             conn.execute("""UPDATE voice_segments SET transcript_status='failed',
-                transcript_error='No se pudo transcribir. Revisa la instalación, la caché del modelo y la conexión inicial.'
-                WHERE id=? AND transcript_status='running'""", (clip["id"],))
+                transcript_error=? WHERE id=? AND transcript_status='running'""", (message, clip["id"]))
     return True
 
 
