@@ -1,0 +1,7 @@
+# Install ONLY in .venv-qwen after installing the matching PyTorch wheels.
+-r requirements.txt
+qwen-tts==0.1.1
+torch==2.8.0
+torchaudio==2.8.0
+torchvision==0.23.0
+soundfile>=0.12,<1

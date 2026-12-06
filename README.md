@@ -139,3 +139,27 @@ Faster Whisper 1.2.1 pasa metadata_errors a av.open; PyAV 19 retiró ese argumen
 ### Confirmación masiva (0.2.4)
 
 En Mi voz → Fragmentos, se muestran las transcripciones completas. Selecciona los textos correctos individualmente o con Seleccionar todos los elegibles visibles, pulsa Confirmar seleccionados y acepta una sola confirmación. El lote se limita a una grabación y a fragmentos aprobados, transcritos y con texto no vacío; no cambia los textos ni confirma los que están en error. El backend comprueba que el texto seleccionado no haya cambiado y aplica todo el lote en una transacción. La edición individual sigue disponible. No hay migración ni nuevas dependencias.
+
+
+### Qwen3-TTS: primera clonación (2.2A / 0.2.5)
+
+Se utiliza el modelo oficial Qwen/Qwen3-TTS-12Hz-0.6B-Base con qwen-tts 0.1.1. No instales Qwen en .venv. Detén Voice Studio antes de probar para liberar VRAM. En PowerShell, desde la raíz:
+
+```powershell
+py -3.12 -m venv .venv-qwen
+.\.venv-qwen\Scripts\python.exe -m pip install --upgrade pip
+nvidia-smi
+.\.venv-qwen\Scripts\python.exe -m pip install torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu126
+.\.venv-qwen\Scripts\python.exe -m pip install -r requirements-qwen.txt
+.\.venv-qwen\Scripts\python.exe -m pip check
+.\.venv-qwen\Scripts\python.exe -c "import torch, torchaudio; print(torch.__version__, torch.cuda.is_available())"
+```
+
+La distribución CUDA 12.6 requiere un driver NVIDIA compatible. Si CUDA no está disponible, comprueba el driver antes de instalar otros paquetes. CPU es una alternativa más lenta: utiliza los wheels CPU de las mismas versiones en un entorno nuevo y pasa --device cpu. No requiere FlashAttention; se usa eager. Si Qwen advierte que falta SoX, comprueba si la síntesis termina; si no, instala SoX y añádelo al PATH.
+
+```powershell
+.\.venv-qwen\Scripts\python.exe -m scripts.test_qwen --list
+.\.venv-qwen\Scripts\python.exe -m scripts.test_qwen --device cuda --confirm-own-voice
+```
+
+La lista se obtiene de SQLite en solo lectura. Por defecto se selecciona una referencia confirmada de 3–12 s según duración/actividad, no una medida de identidad. Para elegir otra usa --reference UUID. Puedes copiar el comando exacto desde Mi voz → Ver referencias para Qwen. Usa --text "Tu texto" para cambiar la narración (máximo 250 caracteres). Primera carga requiere Internet para descargar pesos; --offline usa caché. Los audios y transcripciones no se envían a una API. Compara reference.wav y cloned.wav en la carpeta indicada de storage/qwen-tests/ (ignorada por Git). No se modifica el historial ni la base de datos. Todavía no se integra la síntesis web, perfiles, textos largos ni entrenamiento. Validación real de GPU y calidad pendiente.

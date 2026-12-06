@@ -77,3 +77,10 @@ def voice_segments(item_id):
     if not item or item["status"] != "completed":
         abort(404)
     return render_template("voice_segments.html", item=item)
+
+
+@web.get("/my-voice/qwen")
+def qwen_test():
+    from ..services.qwen_references import list_references
+    refs = list_references(current_app.extensions["voice_imports"])
+    return render_template("qwen_test.html", refs=refs)

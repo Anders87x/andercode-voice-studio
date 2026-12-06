@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Prueba Qwen{% endblock %}
+{% block content %}
+<a class="btn btn-outline-secondary mb-3" href="{{ url_for('web.my_voice') }}">← Mi voz</a>
+<h1>Primera prueba de clonación</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2A</p>
+<div class="notice">Esta etapa ejecuta la síntesis desde PowerShell, en un entorno separado. Aquí puedes elegir y escuchar la referencia. La generación web llegará después de validar el motor. No requiere entrenamiento.</div>
+<section class="panel">
+<h2>Referencias disponibles ({{ refs|length }})</h2>
+{% if not refs %}<p>Confirma primero el texto de un fragmento aprobado.</p>{% else %}
+<p>Elige un fragmento de tu voz, con texto exacto y sin ruido. Solo aparecen referencias aprobadas y confirmadas con WAV disponible.</p>
+<label for="qwen-reference">Referencia</label>
+<select id="qwen-reference">
+{% for ref in refs %}<option value="{{ ref.id }}" data-audio="{{ url_for('voice_imports.segment_audio',clip_id=ref.id) }}" data-transcript="{{ ref.transcript }}">{{ ref.source_name }} · {{ (ref.start_frame/24000)|round(1) }} s · {{ ref.duration|round(1) }} s</option>{% endfor %}
+</select>
+<p class="mt-3 muted" id="qwen-transcript"></p>
+<audio id="qwen-reference-player" controls preload="none"></audio>
+{% endif %}
+</section>
+<section class="panel">
+<h2>Comando para PowerShell</h2>
+<p>Instala primero el entorno .venv-qwen según README. Detén Voice Studio antes de ejecutar la prueba para liberar VRAM.</p>
+{% if refs %}
+<label for="qwen-command">Comando de la referencia seleccionada</label>
+<textarea id="qwen-command" readonly rows="3"></textarea>
+<button type="button" class="btn btn-outline-primary mt-2" id="copy-qwen">Copiar comando</button><p class="muted mt-2" role="status" id="qwen-copy-status"></p>
+{% endif %}
+<p>El resultado queda en storage/qwen-tests/, junto a una copia de la referencia para comparar.</p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/qwen-test.js') }}" defer></script>{% endblock %}
