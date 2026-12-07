@@ -171,3 +171,32 @@ class QwenJobTests(unittest.TestCase):
         data=self.client.get("/api/v1/dashboard").json
         self.assertEqual(data["engines"][0]["completed"],2)
         self.assertEqual(data["engines"][0]["measured"],1)
+
+
+    def test_audio_edit_security_and_routing(self):
+        import io
+        jobs=self.app.extensions["voice_jobs"]
+        k=jobs.enqueue("Kokoro","ef_dora",1,"cpu")
+        jobs.claim()
+        jobs.save_audio(k["id"],b"original","wav")
+        jobs.finish(k["id"],actual="cpu")
+        q=qwen_jobs.enqueue(self.store,self.clip,"Qwen","cpu",True)
+        qwen_jobs.claim(self.store)
+        folder=qwen_jobs.folder(self.store,q["id"])
+        folder.mkdir(parents=True)
+        (folder/"cloned.wav").write_bytes(b"original")
+        qwen_jobs.finish(self.store,q["id"],duration=1)
+        for motor,job in (("kokoro",k),("qwen",q)):
+            url="/api/v1/audio-edits/"+motor+"/"+job["id"]
+            self.assertEqual(self.client.post(url,json={"speed":1.2,"format":"mp3"}).status_code,403)
+            headers={"X-Voice-Studio":"jobs"}
+            self.assertEqual(self.client.post(url,json={"speed":3,"format":"wav"},headers=headers).status_code,400)
+            with patch("app.services.audio_edit.export_audio",return_value=(io.BytesIO(b"edited"),6)) as mock:
+                with self.client.post(url,json={"speed":1.2,"format":"mp3"},headers=headers) as response:
+                    self.assertEqual(response.status_code,200)
+                    self.assertEqual(response.data,b"edited")
+                    self.assertEqual(response.mimetype,"audio/mpeg")
+                    self.assertIn("1.20x.mp3",response.headers["Content-Disposition"])
+                self.assertEqual(mock.call_args.args[1:],(1.2,"mp3"))
+        self.assertEqual((folder/"cloned.wav").read_bytes(),b"original")
+        self.assertEqual(jobs.audio_path(k["id"],"wav").read_bytes(),b"original")

@@ -19,6 +19,7 @@ function bytes(value) {
   return (value/1048576).toFixed(2) + " MB";
 }
 function closePlayer() {
+  studioAudioEdit.clear();
   studioWaveform.clear(player);
   player.pause();
   player.removeAttribute("src");
@@ -82,9 +83,11 @@ function render(item) {
   buttons.className = "history-actions";
   cell(tr).append(buttons);
   if (item.audio_url) {
-    action(buttons,"Escuchar",()=>{activeId=item.id;player.src=item.audio_url;panel.hidden=false;studioWaveform.load(player,item.audio_url);
+    function openAudio(play){studioAudioEdit.clear();activeId=item.id;player.src=item.audio_url;panel.hidden=false;studioWaveform.load(player,item.audio_url);studioAudioEdit.attach(item);
       document.getElementById("history-player-title").textContent=item.text_preview;panel.scrollIntoView({block:"nearest"});
-      player.play().catch(()=>{});});
+      if(play)player.play().catch(()=>{});}
+    action(buttons,"Escuchar",()=>openAudio(true));
+    action(buttons,"Editar audio",()=>openAudio(false));
     link(buttons,"Descargar",item.audio_url,true);
   }
   link(buttons,"Editar texto",item.edit_url);

@@ -92,13 +92,15 @@ function finish(job) {
   elapsedInfo.hidden=job.elapsed_seconds==null;
   if(!elapsedInfo.hidden)elapsedInfo.textContent="Tiempo de procesamiento: "+Number(job.elapsed_seconds).toFixed(1)+" s";
   if (job.status === "completed" && job.audio_url) {
+    studioAudioEdit.clear();
     player.src = job.audio_url;
     player.hidden = false;
     studioWaveform.load(player, job.audio_url);
     download.href = job.audio_url;
     download.hidden = false;
     download.download = "andercode-" + job.id + "." + job.format;
-    download.textContent = "Descargar " + job.format.toUpperCase();
+    download.textContent = "Descargar " + job.format.toUpperCase() + " original";
+    studioAudioEdit.attach(job);
     resultInfo.textContent = job.format.toUpperCase() + " generado · dispositivo: " + (job.actual_device || job.device || "—");
     statusText.textContent = "Audio listo.";
   } else if (job.status === "completed") {

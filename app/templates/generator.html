@@ -41,6 +41,6 @@
     <p id="generation-elapsed" class="small muted" hidden></p>
   </section>
 </div>
-<section class="panel output-panel"><h2>03 · Resultado</h2><p id="result-info" class="muted">Los audios aparecerán aquí y en el <a href="{{ url_for('web.history') }}">historial unificado</a>.</p><div class="waveform" data-wave-for="player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>
+<section class="panel output-panel"><h2>03 · Resultado</h2><p id="result-info" class="muted">Los audios aparecerán aquí y en el <a href="{{ url_for('web.history') }}">historial unificado</a>.</p><div class="waveform" data-wave-for="player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio original</a>{% with edit_player="player" %}{% include "_audio_edit.html" %}{% endwith %}</section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/generator.js') }}" defer></script>{% endblock %}

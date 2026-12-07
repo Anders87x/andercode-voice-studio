@@ -207,6 +207,7 @@ def public_qwen(job):
     result["actual_device"]=job["actual_device"] or ("automático (sin registro)" if job["device"]=="auto" else job["device"])
     if job["status"]=="completed" and (qwen_jobs.folder(store(),job["id"])/("cloned."+job["format"])).is_file():
         result["audio_url"]=url_for("voice_imports.qwen_audio",job_id=job["id"])
+        result["edit_audio_url"]=url_for("api.edit_audio",motor="qwen",job_id=job["id"])
     result["cancel_url"]=url_for("voice_imports.qwen_cancel",job_id=job["id"])
     result["delete_url"]=url_for("voice_imports.qwen_delete",job_id=job["id"])
     return result

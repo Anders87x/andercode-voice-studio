@@ -34,6 +34,7 @@ def public_job(job):
     result = {key: job[key] for key in ("id", "status", "progress", "cancel_requested", "actual_device", "error", "created_at", "updated_at", "format", "chunks_done", "chunks_total", "elapsed_seconds")}
     if job["status"] == "completed" and store().file_size(job) is not None:
         result["audio_url"] = url_for("api.download", job_id=job["id"])
+        result["edit_audio_url"] = url_for("api.edit_audio", motor="kokoro", job_id=job["id"])
     return result
 
 
@@ -220,3 +221,48 @@ def preview():
 def dashboard():
     from ..services.dashboard import overview
     return jsonify(overview(store(),current_app.extensions["voice_imports"]))
+
+
+@api.post("/audio-edits/<motor>/<uuid:job_id>")
+def edit_audio(motor, job_id):
+    from ..services import audio_edit, qwen_jobs
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Se requiere JSON."), 400
+    speed, fmt = data.get("speed"), data.get("format")
+    try:
+        audio_edit.validate(speed, fmt)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    key = str(job_id)
+    if motor == "kokoro":
+        job = store().get(key)
+        path = store().audio_path(key, job["format"]) if job and job["status"]=="completed" else None
+    elif motor == "qwen":
+        imports = current_app.extensions["voice_imports"]
+        job = qwen_jobs.get(imports, key)
+        path = qwen_jobs.folder(imports,key)/("cloned."+job["format"]) if job and job["status"]=="completed" else None
+    else:
+        return jsonify(error="Motor inválido."), 404
+    if path is None or not path.is_file():
+        return jsonify(error="Audio original no disponible."), 404
+    try:
+        stream, size = audio_edit.export_audio(path,speed,fmt)
+    except audio_edit.ExportBusy as exc:
+        return jsonify(error=str(exc)), 409
+    except FileNotFoundError:
+        return jsonify(error="Audio original no disponible."), 404
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except (RuntimeError,OSError) as exc:
+        current_app.logger.warning("Audio edit failed: %s", type(exc).__name__)
+        return jsonify(error=str(exc) if isinstance(exc,RuntimeError) else "No se pudo leer o escribir el audio."), 503
+    try:
+        name=f"andercode-{key}-editado-{speed:.2f}x.{fmt}"
+        response=send_file(stream,mimetype="audio/mpeg" if fmt=="mp3" else "audio/wav",
+                           download_name=name,as_attachment=True,conditional=False)
+        response.content_length=size
+        return response
+    except BaseException:
+        stream.close()
+        raise

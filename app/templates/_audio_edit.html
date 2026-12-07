@@ -1,0 +1,11 @@
+<section id="audio-edit" class="audio-edit" data-player="{{ edit_player }}" hidden aria-labelledby="audio-edit-title">
+  <div class="audio-edit-heading"><div><h2 id="audio-edit-title">Editar audio</h2><p class="muted small mb-0">Modifica la velocidad del audio generado sin volver a sintetizar la voz. El archivo original no cambia.</p></div><span class="audio-edit-tag">FFmpeg · Local</span></div>
+  <div class="audio-edit-controls">
+    <div><label for="edit-speed">Velocidad de reproducción: <output id="edit-speed-value">1.00x</output></label><input type="range" id="edit-speed" min="0.5" max="2" step="0.05" value="1" class="w-100"><div class="d-flex justify-content-between small muted"><span>0.50x</span><span>1.00x</span><span>2.00x</span></div></div>
+    <div><label for="edit-format">Formato de salida</label><select id="edit-format"><option value="wav">WAV</option><option value="mp3">MP3 · 128 kbps</option></select></div>
+  </div>
+  <p id="edit-duration" class="muted small mt-2 mb-1"></p>
+  <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-outline-secondary" type="button" id="edit-preview">Escuchar a esta velocidad</button><button class="btn btn-outline-secondary" type="button" id="edit-reset">Restablecer</button><button class="btn btn-primary" type="button" id="edit-export">Aplicar y descargar audio editado</button></div>
+  <p id="edit-status" class="muted small mt-3 mb-0" role="status">La vista previa es aproximada; la exportación aplica el cambio al archivo conservando el tono.</p>
+  <div id="edit-result" class="mt-3" hidden><h2>Audio editado</h2><audio id="edit-player" controls preload="metadata"></audio><a id="edit-download" class="btn btn-outline-primary mt-2" download>Descargar versión editada</a></div>
+</section>

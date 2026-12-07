@@ -1,0 +1,9 @@
+.audio-edit{margin-top:22px;padding:20px;border:1px solid var(--edge);background:var(--control);border-radius:14px}
+.audio-edit-heading{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.audio-edit-heading h2{margin-bottom:6px}
+.audio-edit-tag{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.audio-edit-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(120px,1fr);gap:18px}
+.audio-edit input[type=range]{min-height:30px}
+#edit-speed-value{color:var(--accent);font-weight:700}
+#edit-result{padding-top:15px;border-top:1px solid var(--edge)}
+@media(max-width:650px){.audio-edit{padding:15px}.audio-edit-controls{grid-template-columns:1fr}.audio-edit-heading{flex-wrap:wrap}}
