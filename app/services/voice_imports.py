@@ -10,7 +10,7 @@ import uuid
 import wave
 
 from .jobs import JobStore
-from . import segments, transcriptions, qwen_jobs
+from . import segments, transcriptions, qwen_jobs, voice_profiles
 
 log = logging.getLogger(__name__)
 EXTENSIONS = {".mp4", ".mkv", ".wav", ".mp3"}
@@ -61,6 +61,7 @@ class VoiceImportStore:
             segments.initialize(conn)
             transcriptions.initialize(conn)
             qwen_jobs.initialize(conn)
+            voice_profiles.initialize(conn)
 
     def get(self, item_id):
         with self.database.connect() as conn:

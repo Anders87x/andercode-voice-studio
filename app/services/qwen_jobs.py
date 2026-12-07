@@ -34,6 +34,9 @@ def initialize(conn):
         duration REAL, error TEXT,
         created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )""")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(qwen_jobs)")}
+    if "profile_name" not in columns:
+        conn.execute("ALTER TABLE qwen_jobs ADD COLUMN profile_name TEXT")
 
 
 def folder(store, job_id):
@@ -56,11 +59,13 @@ def list_jobs(store):
     return [dict(row) for row in rows]
 
 
-def enqueue(store, clip_id, text, device, authorized):
+def enqueue(store, clip_id, text, device, authorized, profile_id=None):
     if authorized is not True:
         raise ValueError("Confirma que utilizas tu propia voz o tienes autorización.")
     if not isinstance(clip_id, str) or not isinstance(text, str) or not text.strip() or len(text.strip()) > MAX_TEXT:
         raise ValueError("Selecciona una referencia y escribe entre 1 y 250 caracteres.")
+    if profile_id is not None and (not isinstance(profile_id, str) or not profile_id):
+        raise ValueError("Perfil inválido.")
     if device not in ("cpu", "cuda"):
         raise ValueError("Dispositivo no válido.")
     clip = qwen_references.choose_reference(store, clip_id)
@@ -74,8 +79,14 @@ def enqueue(store, clip_id, text, device, authorized):
         row = conn.execute("SELECT review,transcript_status,transcript_confirmed,transcript FROM voice_segments WHERE id=?", (clip_id,)).fetchone()
         if not row or row["review"] != "approved" or row["transcript_status"] != "completed" or not row["transcript_confirmed"] or row["transcript"] != clip["transcript"]:
             raise ValueError("La referencia cambió. Actualiza la página.")
-        conn.execute("""INSERT INTO qwen_jobs(id,clip_id,source_name,reference_text,text,device)
-            VALUES(?,?,?,?,?,?)""", (job_id, clip_id, clip["source_name"], clip["transcript"], text.strip(), device))
+        profile_name = None
+        if profile_id is not None:
+            profile = conn.execute("SELECT name,clip_id FROM voice_profiles WHERE id=?", (profile_id,)).fetchone()
+            if not profile or profile["clip_id"] != clip_id:
+                raise ValueError("El perfil cambió. Actualiza la página.")
+            profile_name = profile["name"]
+        conn.execute("""INSERT INTO qwen_jobs(id,clip_id,source_name,reference_text,text,device,profile_name)
+            VALUES(?,?,?,?,?,?,?)""", (job_id, clip_id, clip["source_name"], clip["transcript"], text.strip(), device, profile_name))
     return get(store, job_id)
 
 

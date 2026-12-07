@@ -73,3 +73,37 @@ class QwenJobTests(unittest.TestCase):
         qwen_jobs.claim(self.store)
         qwen_jobs.recover(self.store)
         self.assertEqual(qwen_jobs.get(self.store,other["id"])["status"],"failed")
+
+
+    @patch("app.services.qwen_jobs.available",return_value=True)
+    def test_profiles(self,mock):
+        url="/api/v1/voice-imports/profiles"
+        data={"name":"AnderCode Voice V1","description":"Narraciones","reference":self.clip,"is_default":True,"authorized":True}
+        result=self.client.post(url,json=data,headers=self.headers)
+        self.assertEqual(result.status_code,201)
+        pid=result.json["id"]
+        self.assertEqual(self.client.get(url).json["items"][0]["name"],data["name"])
+        self.assertEqual(self.client.post(url,json=data,headers=self.headers).status_code,400)
+        self.assertEqual(self.client.get("/my-voice/profiles").status_code,200)
+        html=self.client.get("/my-voice/qwen").get_data(as_text=True)
+        self.assertIn(pid,html)
+        self.assertEqual(self.client.post(self.url,json={**self.data,"profile":"invalid"},headers=self.headers).status_code,400)
+        response=self.client.post(self.url,json={**self.data,"profile":pid},headers=self.headers)
+        self.assertEqual(response.status_code,202)
+        self.assertEqual(response.json["profile_name"],data["name"])
+        self.assertEqual(self.client.delete(url+"/"+pid,headers=self.headers).status_code,200)
+        self.assertEqual(qwen_jobs.get(self.store,response.json["id"])["profile_name"],data["name"])
+
+    def test_profile_default_and_revocation(self):
+        from app.services import voice_profiles
+        data={"name":"Instructor","reference":self.clip,"is_default":True,"authorized":True}
+        first=voice_profiles.save(self.store,data)
+        second=voice_profiles.save(self.store,{**data,"name":"Noticias"})
+        self.assertEqual(sum(p["is_default"] for p in voice_profiles.list_profiles(self.store)),1)
+        self.assertEqual(voice_profiles.list_profiles(self.store)[0]["id"],second)
+        voice_profiles.save(self.store,{**data,"name":"Instructor editado"},first)
+        self.assertEqual(voice_profiles.list_profiles(self.store)[0]["id"],first)
+        segments.review(self.store,self.clip,"rejected")
+        self.assertTrue(all(not p["available"] for p in voice_profiles.list_profiles(self.store)))
+        with self.assertRaises(ValueError):
+            qwen_jobs.enqueue(self.store,self.clip,"Texto","cpu",True,first)

@@ -83,4 +83,16 @@ def voice_segments(item_id):
 def qwen_test():
     from ..services.qwen_references import list_references
     refs = list_references(current_app.extensions["voice_imports"])
-    return render_template("qwen_test.html", refs=refs)
+    from ..services.voice_profiles import list_profiles
+    profiles = [p for p in list_profiles(current_app.extensions["voice_imports"], refs) if p["available"]]
+    requested = request.args.get("profile")
+    selected = next((p["id"] for p in profiles if p["id"] == requested), None)
+    if not selected and not requested:
+        selected = next((p["id"] for p in profiles if p["is_default"]), None)
+    return render_template("qwen_test.html", refs=refs, profiles=profiles, selected_profile=selected)
+
+
+@web.get("/my-voice/profiles")
+def voice_profiles():
+    from ..services.qwen_references import list_references
+    return render_template("voice_profiles.html", refs=list_references(current_app.extensions["voice_imports"]))

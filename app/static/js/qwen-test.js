@@ -3,6 +3,7 @@
  const $=id=>document.getElementById(id), form=$("qwen-form"), url=form.dataset.url,
  select=$("qwen-reference"), reference=$("qwen-reference-player"), text=$("qwen-text"), generate=$("qwen-generate"),
  status=$("qwen-status"), rows=$("qwen-rows"), history=$("qwen-history-status"), player=$("qwen-player"), result=$("qwen-result");
+ const profile=$("qwen-profile");
  const headers={"Content-Type":"application/json","X-Voice-Studio":"imports"};
  const labels={queued:"En cola",running:"Generando",completed:"Completado",failed:"Error",canceled:"Cancelado"};
  let available=false,busy=false,timer=null,version=0,playing=null,watch=null;
@@ -19,7 +20,15 @@
  }
  function count(){$("qwen-count").textContent=text.value.length+" / 250 caracteres";}
  text.addEventListener("input",count);count();
- if(select){select.addEventListener("change",update);update();}
+ function useProfile(){
+   if(profile?.value)select.value=profile.selectedOptions[0].dataset.reference;
+   update();
+ }
+ if(select){
+   select.addEventListener("change",()=>{if(profile)profile.value="";update();});
+   if(profile)profile.addEventListener("change",useProfile);
+   useProfile();
+ }
  function close(){
    studioWaveform.clear(player);player.pause();player.removeAttribute("src");player.load();result.hidden=true;playing=null;
  }
@@ -38,7 +47,7 @@
  function render(item){
    const tr=document.createElement("tr"), first=cell(tr,item.text);
    const date=document.createElement("small");date.className="muted d-block";date.textContent=new Date(item.created_at).toLocaleString();first.append(date);
-   cell(tr,item.source_name);cell(tr,item.device.toUpperCase());
+   cell(tr,item.profile_name?item.profile_name+" · "+item.source_name:item.source_name);cell(tr,item.device.toUpperCase());
    const state=cell(tr,labels[item.status]+(item.cancel_requested&&item.status==="running"?" · cancelando":""));
    if(item.error){const p=document.createElement("small");p.className="text-danger d-block";p.textContent=item.error;state.append(p);}
    cell(tr,item.duration==null?"—":item.duration.toFixed(1)+" s");const td=cell(tr,"");
@@ -72,7 +81,7 @@
    e.preventDefault();if(busy||!available||!select)return;
    busy=true;enable();
    try{
-     const job=await request(url,{method:"POST",headers,body:JSON.stringify({reference:select.value,text:text.value,device:$("qwen-device").value,authorized:$("qwen-authorized").checked})});
+     const job=await request(url,{method:"POST",headers,body:JSON.stringify({reference:select.value,profile:profile?.value||null,text:text.value,device:$("qwen-device").value,authorized:$("qwen-authorized").checked})});
      watch=job.id;status.textContent="Trabajo añadido a la cola.";await load();
    }catch(e){status.textContent=e.message;}finally{busy=false;enable();}
  });

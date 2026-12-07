@@ -1,7 +1,7 @@
 from io import BytesIO
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from ..services.voice_imports import tools_available, MAX_DURATION
-from ..services import segments, transcriptions, qwen_jobs
+from ..services import segments, transcriptions, qwen_jobs, voice_profiles
 
 imports = Blueprint("voice_imports", __name__)
 
@@ -201,7 +201,7 @@ def confirm_transcripts(item_id):
 
 
 def public_qwen(job):
-    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at")}
+    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at","profile_name")}
     if job["status"]=="completed" and (qwen_jobs.folder(store(),job["id"])/"cloned.wav").is_file():
         result["audio_url"]=url_for("voice_imports.qwen_audio",job_id=job["id"])
     result["cancel_url"]=url_for("voice_imports.qwen_cancel",job_id=job["id"])
@@ -224,7 +224,7 @@ def qwen_create():
     if not qwen_jobs.available():
         return jsonify(error="No se encontró .venv-qwen. Instala el motor primero."),503
     try:
-        job=qwen_jobs.enqueue(store(),data.get("reference"),data.get("text"),data.get("device"),data.get("authorized"))
+        job=qwen_jobs.enqueue(store(),data.get("reference"),data.get("text"),data.get("device"),data.get("authorized"),data.get("profile"))
     except ValueError as exc:
         return jsonify(error=str(exc)),400
     return jsonify(public_qwen(job)),202
@@ -257,3 +257,33 @@ def qwen_audio(job_id):
     if not path.is_file():
         return jsonify(error="Archivo no encontrado."),404
     return send_file(path,mimetype="audio/wav",download_name=f"andercode-qwen-{job_id}.wav")
+
+
+@imports.get("/profiles")
+def profiles_list():
+    return jsonify(items=voice_profiles.list_profiles(store()))
+
+
+@imports.post("/profiles")
+def profiles_create():
+    try:
+        profile_id = voice_profiles.save(store(),request.get_json(silent=True))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    return jsonify(id=profile_id),201
+
+
+@imports.put("/profiles/<uuid:profile_id>")
+def profiles_update(profile_id):
+    try:
+        voice_profiles.save(store(),request.get_json(silent=True),str(profile_id))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    return jsonify(saved=True)
+
+
+@imports.delete("/profiles/<uuid:profile_id>")
+def profiles_delete(profile_id):
+    if not voice_profiles.delete(store(),str(profile_id)):
+        return jsonify(error="Perfil no encontrado."),404
+    return jsonify(deleted=True)

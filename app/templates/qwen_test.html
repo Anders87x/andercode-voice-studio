@@ -3,12 +3,15 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/qwen.css') }}">{% endblock %}
 {% block content %}
 <a class="btn btn-outline-secondary mb-3" href="{{ url_for('web.my_voice') }}">← Mi voz</a>
-<h1>Clonar mi voz</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2B</p>
+<h1>Clonar mi voz</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2C</p>
 <div class="notice">Generación local en segundo plano. El worker usa .venv-qwen y libera el modelo Kokoro antes de iniciar. Mantén Voice Studio abierto. No requiere entrenamiento.</div>
 <div class="qwen-grid">
 <section class="panel">
 <h2>01 · Referencia ({{ refs|length }})</h2>
 {% if not refs %}<p>Confirma primero el texto de un fragmento aprobado.</p>{% else %}
+<label for="qwen-profile">Perfil guardado</label>
+<select id="qwen-profile"><option value="">Referencia manual</option>{% for p in profiles %}<option value="{{ p.id }}" data-reference="{{ p.clip_id }}" {% if p.id == selected_profile %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+<a class="btn btn-sm btn-outline-secondary mt-2" href="{{ url_for('web.voice_profiles') }}">Administrar perfiles</a>
 <label for="qwen-reference">Fragmento confirmado</label>
 <select id="qwen-reference">
 {% for ref in refs %}<option value="{{ ref.id }}" data-audio="{{ url_for('voice_imports.segment_audio',clip_id=ref.id) }}" data-transcript="{{ ref.transcript }}">{{ ref.source_name }} · inicio {{ (ref.start_frame/24000)|round(1) }} s · {{ ref.duration|round(1) }} s</option>{% endfor %}

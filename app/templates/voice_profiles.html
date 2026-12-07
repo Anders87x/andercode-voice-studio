@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Perfiles de voz{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/qwen.css') }}">{% endblock %}
+{% block content %}
+<a class="btn btn-outline-secondary mb-3" href="{{ url_for('web.my_voice') }}">← Mi voz</a>
+<h1>Perfiles de voz</h1><p class="muted">Guarda tus referencias favoritas y reutilízalas en Qwen3-TTS.</p>
+<div class="notice">Cada perfil utiliza un fragmento aprobado y confirmado. No crea un modelo entrenado ni modifica las grabaciones. Si la referencia deja de estar disponible, el perfil queda inactivo.</div>
+<div class="qwen-grid">
+<section class="panel">
+<h2 id="profile-title">Crear perfil</h2>
+<form id="profile-form" data-url="{{ url_for('voice_imports.profiles_list') }}" data-generator="{{ url_for('web.qwen_test') }}">
+<label for="profile-name">Nombre</label><input class="form-control" id="profile-name" maxlength="80" required placeholder="AnderCode Voice V1">
+<label for="profile-description">Descripción</label><textarea id="profile-description" rows="3" maxlength="400" placeholder="Voz habitual, tutoriales..."></textarea>
+<label for="profile-reference">Referencia confirmada</label><select id="profile-reference" required><option value="">Seleccionar referencia</option>{% for ref in refs %}<option value="{{ ref.id }}" data-audio="{{ url_for('voice_imports.segment_audio',clip_id=ref.id) }}" data-transcript="{{ ref.transcript }}">{{ ref.source_name }} · {{ (ref.start_frame/24000)|round(1) }} s · {{ ref.duration|round(1) }} s</option>{% endfor %}</select>
+<p id="profile-transcript" class="muted mt-2"></p><audio id="profile-player" controls preload="none" hidden></audio>
+<label class="d-flex gap-2 align-items-start"><input id="profile-default" type="checkbox"> Usar como perfil predeterminado</label>
+<label class="d-flex gap-2 align-items-start"><input id="profile-authorized" type="checkbox" required> Confirmo que tengo autorización para utilizar esta voz.</label>
+<div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary" id="profile-save" type="submit" {% if not refs %}disabled{% endif %}>Guardar perfil</button><button id="profile-reset" class="btn btn-outline-secondary" type="button">Nuevo / Limpiar</button></div>
+<p id="profile-status" class="muted mt-2" role="status"></p>
+</form>
+</section>
+<section class="panel"><h2>Mis perfiles</h2><p id="profile-count" class="muted"></p><div id="profile-list"></div></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/voice-profiles.js') }}" defer></script>{% endblock %}
