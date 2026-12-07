@@ -150,7 +150,16 @@ def run_child(path, device, canceled):
         return True
     finally:
         if child.poll() is None:
-            child.terminate()
+            # Signal the actual interpreter, including Windows venv redirectors.
+            (path/"stop").touch()
+            if os.name == "nt":
+                try:
+                    subprocess.run(["taskkill","/PID",str(child.pid),"/T","/F"],
+                                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=5,check=False)
+                except (OSError,subprocess.TimeoutExpired):
+                    pass
+            if child.poll() is None:
+                child.terminate()
             try:
                 child.wait(timeout=5)
             except subprocess.TimeoutExpired:

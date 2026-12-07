@@ -7,7 +7,7 @@ import threading
 import time
 
 
-def watch_parent(pid):
+def watch_parent(pid, stop):
     # Windows: hold a process handle and wait for parent exit, even if the
     # launcher terminates the worker abruptly. POSIX: observe reparenting.
     if os.name == "nt":
@@ -21,10 +21,13 @@ def watch_parent(pid):
         handle = kernel.OpenProcess(0x00100000,False,pid)
         if not handle:
             os._exit(2)
-        kernel.WaitForSingleObject(handle,0xFFFFFFFF)
+        while not stop.exists():
+            result = kernel.WaitForSingleObject(handle, 250)
+            if result != 0x102:  # WAIT_TIMEOUT
+                os._exit(2)
         os._exit(2)
     else:
-        while os.getppid() == pid:
+        while os.getppid() == pid and not stop.exists():
             time.sleep(.5)
         os._exit(2)
 
@@ -35,9 +38,10 @@ def main():
     parser.add_argument("--device",choices=["cpu","cuda"],required=True)
     parser.add_argument("--parent",type=int,required=True)
     args=parser.parse_args()
-    if os.getppid()!=args.parent:
+    # On Windows a venv redirector may be the immediate parent.
+    if os.name != "nt" and os.getppid()!=args.parent:
         return 2
-    threading.Thread(target=watch_parent,args=(args.parent,),daemon=True).start()
+    threading.Thread(target=watch_parent,args=(args.parent,args.folder/"stop"),daemon=True).start()
     from app.engines.qwen_engine import generate_clone
     data=json.loads((args.folder/"input.json").read_text(encoding="utf-8"))
     audio,_=generate_clone((args.folder/"reference.wav").read_bytes(),data["transcript"],data["text"],args.device)
