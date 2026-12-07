@@ -1,30 +1,48 @@
 {% extends "base.html" %}
-{% block title %}Prueba Qwen{% endblock %}
+{% block title %}Clonar voz{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/qwen.css') }}">{% endblock %}
 {% block content %}
 <a class="btn btn-outline-secondary mb-3" href="{{ url_for('web.my_voice') }}">← Mi voz</a>
-<h1>Primera prueba de clonación</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2A</p>
-<div class="notice">Esta etapa ejecuta la síntesis desde PowerShell, en un entorno separado. Aquí puedes elegir y escuchar la referencia. La generación web llegará después de validar el motor. No requiere entrenamiento.</div>
+<h1>Clonar mi voz</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2B</p>
+<div class="notice">Generación local en segundo plano. El worker usa .venv-qwen y libera el modelo Kokoro antes de iniciar. Mantén Voice Studio abierto. No requiere entrenamiento.</div>
+<div class="qwen-grid">
 <section class="panel">
-<h2>Referencias disponibles ({{ refs|length }})</h2>
+<h2>01 · Referencia ({{ refs|length }})</h2>
 {% if not refs %}<p>Confirma primero el texto de un fragmento aprobado.</p>{% else %}
-<p>Elige un fragmento de tu voz, con texto exacto y sin ruido. Solo aparecen referencias aprobadas y confirmadas con WAV disponible.</p>
-<label for="qwen-reference">Referencia</label>
+<label for="qwen-reference">Fragmento confirmado</label>
 <select id="qwen-reference">
-{% for ref in refs %}<option value="{{ ref.id }}" data-audio="{{ url_for('voice_imports.segment_audio',clip_id=ref.id) }}" data-transcript="{{ ref.transcript }}">{{ ref.source_name }} · {{ (ref.start_frame/24000)|round(1) }} s · {{ ref.duration|round(1) }} s</option>{% endfor %}
+{% for ref in refs %}<option value="{{ ref.id }}" data-audio="{{ url_for('voice_imports.segment_audio',clip_id=ref.id) }}" data-transcript="{{ ref.transcript }}">{{ ref.source_name }} · inicio {{ (ref.start_frame/24000)|round(1) }} s · {{ ref.duration|round(1) }} s</option>{% endfor %}
 </select>
 <p class="mt-3 muted" id="qwen-transcript"></p>
 <audio id="qwen-reference-player" controls preload="none"></audio>
 {% endif %}
 </section>
 <section class="panel">
-<h2>Comando para PowerShell</h2>
-<p>Instala primero el entorno .venv-qwen según README. Detén Voice Studio antes de ejecutar la prueba para liberar VRAM.</p>
-{% if refs %}
-<label for="qwen-command">Comando de la referencia seleccionada</label>
-<textarea id="qwen-command" readonly rows="3"></textarea>
-<button type="button" class="btn btn-outline-primary mt-2" id="copy-qwen">Copiar comando</button><p class="muted mt-2" role="status" id="qwen-copy-status"></p>
-{% endif %}
-<p>El resultado queda en storage/qwen-tests/, junto a una copia de la referencia para comparar.</p>
+<h2>02 · Nueva narración</h2>
+<form id="qwen-form" data-url="{{ url_for('voice_imports.qwen_list') }}">
+<label for="qwen-text">Texto que quieres narrar</label>
+<textarea id="qwen-text" rows="5" maxlength="250" required>Hola muchachos, bienvenidos a un nuevo video de AnderCode.</textarea>
+<p id="qwen-count" class="small muted"></p>
+<label for="qwen-device">Dispositivo</label>
+<select id="qwen-device"><option value="cuda">NVIDIA CUDA</option><option value="cpu">CPU (más lento)</option></select>
+<label class="d-flex gap-2 align-items-start my-3"><input type="checkbox" id="qwen-authorized" required> Confirmo que esta es mi voz o que tengo autorización para clonarla.</label>
+<button type="submit" id="qwen-generate" class="btn btn-primary w-100" disabled>Generar con mi voz</button>
+<p id="qwen-status" class="muted mt-2" role="status"></p>
+</form>
+</section>
+</div>
+<section class="panel" id="qwen-result" hidden>
+<h2>03 · Resultado de clonación</h2><p id="qwen-result-text"></p>
+<div class="waveform" data-wave-for="qwen-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div>
+<audio id="qwen-player" controls preload="none"></audio>
+<a id="qwen-download" class="btn btn-outline-primary mt-3" download>Descargar WAV</a>
+<button id="qwen-close" class="btn btn-outline-secondary mt-3" type="button">Cerrar reproductor</button>
+</section>
+<section class="panel">
+<div class="d-flex justify-content-between align-items-center gap-2"><h2>04 · Historial de clonaciones</h2><button type="button" id="qwen-refresh" class="btn btn-outline-secondary btn-sm">Actualizar</button></div>
+<p id="qwen-history-status" class="muted" role="status"></p>
+<div class="table-responsive"><table class="table align-middle qwen-table"><thead><tr><th>Texto / fecha</th><th>Referencia</th><th>Dispositivo</th><th>Estado</th><th>Duración</th><th>Acciones</th></tr></thead><tbody id="qwen-rows"></tbody></table></div>
+<p class="small muted">Se muestran hasta 50 trabajos, con los activos primero. Las pruebas anteriores de consola siguen en storage/qwen-tests/.</p>
 </section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static',filename='js/qwen-test.js') }}" defer></script>{% endblock %}

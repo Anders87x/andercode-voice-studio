@@ -89,3 +89,15 @@ def synthesize(text, voice, speed=1.0, device="auto", should_cancel=None):
         return output.getvalue(), actual
     finally:
         _lock.release()
+
+
+def release_model():
+    """Release cached Kokoro pipelines before running the isolated Qwen process."""
+    import gc
+    import sys
+    with _lock:
+        _pipelines.clear()
+        gc.collect()
+        torch = sys.modules.get("torch")
+        if torch is not None and torch.cuda.is_initialized():
+            torch.cuda.empty_cache()

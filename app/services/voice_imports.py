@@ -10,7 +10,7 @@ import uuid
 import wave
 
 from .jobs import JobStore
-from . import segments, transcriptions
+from . import segments, transcriptions, qwen_jobs
 
 log = logging.getLogger(__name__)
 EXTENSIONS = {".mp4", ".mkv", ".wav", ".mp3"}
@@ -60,6 +60,7 @@ class VoiceImportStore:
             conn.execute("CREATE INDEX IF NOT EXISTS voice_import_status_idx ON voice_imports(status,created_at)")
             segments.initialize(conn)
             transcriptions.initialize(conn)
+            qwen_jobs.initialize(conn)
 
     def get(self, item_id):
         with self.database.connect() as conn:

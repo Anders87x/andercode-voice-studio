@@ -1,0 +1,7 @@
+.qwen-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.qwen-grid .panel{margin-top:0}
+#qwen-transcript{white-space:pre-wrap;overflow-wrap:anywhere}
+.qwen-table{min-width:770px}
+.qwen-table td:first-child{min-width:220px;max-width:400px;overflow-wrap:anywhere}
+.qwen-table td:last-child{min-width:175px}
+@media(max-width:950px){.qwen-grid{grid-template-columns:1fr}}

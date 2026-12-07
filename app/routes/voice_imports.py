@@ -1,7 +1,7 @@
 from io import BytesIO
 from flask import Blueprint, current_app, jsonify, request, send_file, url_for
 from ..services.voice_imports import tools_available, MAX_DURATION
-from ..services import segments, transcriptions
+from ..services import segments, transcriptions, qwen_jobs
 
 imports = Blueprint("voice_imports", __name__)
 
@@ -198,3 +198,62 @@ def confirm_transcripts(item_id):
     except ValueError as exc:
         return jsonify(error=str(exc)), 409
     return jsonify(confirmed=count)
+
+
+def public_qwen(job):
+    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at")}
+    if job["status"]=="completed" and (qwen_jobs.folder(store(),job["id"])/"cloned.wav").is_file():
+        result["audio_url"]=url_for("voice_imports.qwen_audio",job_id=job["id"])
+    result["cancel_url"]=url_for("voice_imports.qwen_cancel",job_id=job["id"])
+    result["delete_url"]=url_for("voice_imports.qwen_delete",job_id=job["id"])
+    return result
+
+
+@imports.get("/qwen/jobs")
+def qwen_list():
+    return jsonify(items=[public_qwen(job) for job in qwen_jobs.list_jobs(store())], available=qwen_jobs.available())
+
+
+@imports.post("/qwen/jobs")
+def qwen_create():
+    if not request.is_json:
+        return jsonify(error="Se requiere JSON."),415
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict):
+        return jsonify(error="JSON inválido."),400
+    if not qwen_jobs.available():
+        return jsonify(error="No se encontró .venv-qwen. Instala el motor primero."),503
+    try:
+        job=qwen_jobs.enqueue(store(),data.get("reference"),data.get("text"),data.get("device"),data.get("authorized"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+    return jsonify(public_qwen(job)),202
+
+
+@imports.post("/qwen/jobs/<uuid:job_id>/cancel")
+def qwen_cancel(job_id):
+    job=qwen_jobs.cancel(store(),str(job_id))
+    if not job:
+        return jsonify(error="Trabajo no encontrado."),404
+    return jsonify(public_qwen(job))
+
+
+@imports.delete("/qwen/jobs/<uuid:job_id>")
+def qwen_delete(job_id):
+    try:
+        if not qwen_jobs.delete(store(),str(job_id)):
+            return jsonify(error="Trabajo no encontrado."),404
+    except (ValueError,OSError):
+        return jsonify(error="No se puede eliminar. Espera a que termine o cierra el reproductor."),409
+    return jsonify(deleted=True)
+
+
+@imports.get("/qwen/jobs/<uuid:job_id>/audio")
+def qwen_audio(job_id):
+    job=qwen_jobs.get(store(),str(job_id))
+    if not job or job["status"]!="completed":
+        return jsonify(error="Audio no disponible."),404
+    path=qwen_jobs.folder(store(),str(job_id))/"cloned.wav"
+    if not path.is_file():
+        return jsonify(error="Archivo no encontrado."),404
+    return send_file(path,mimetype="audio/wav",download_name=f"andercode-qwen-{job_id}.wav")
