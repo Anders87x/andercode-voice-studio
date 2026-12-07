@@ -67,7 +67,9 @@ function render(item) {
   const text = document.createElement("div");
   text.textContent = item.text_preview + (item.text_length > 160 ? "…" : "");
   td.append(date,text);
-  cell(tr,names[item.voice] || item.voice);
+  const voiceCell=cell(tr,names[item.voice] || item.voice);
+  const motor=document.createElement("small");motor.className="muted d-block";motor.textContent=item.engine==="qwen"?"Qwen3-TTS":"Kokoro";voiceCell.append(motor);
+  const jobHeaders=item.engine==="qwen"?{"X-Voice-Studio":"imports","Content-Type":"application/json"}:headers;
   cell(tr,item.format.toUpperCase());
   cell(tr,states[item.status] + (item.status==="running" ? " · "+item.progress+"%" : "") +
     (item.status==="completed" && !item.audio_url ? " · archivo ausente" : "") +
@@ -85,17 +87,17 @@ function render(item) {
   link(buttons,"Editar texto",item.edit_url);
   if (["queued","running"].includes(item.status)) {
     if (!item.cancel_requested) action(buttons,"Cancelar",async()=>{
-      await request(item.cancel_url,{method:"POST",headers}); await load();
+      await request(item.cancel_url,{method:"POST",headers:jobHeaders}); await load();
     },true);
   } else {
     action(buttons,"Regenerar",async()=>{
-      if (!await studioConfirm("¿Crear una nueva narración con las mismas opciones?")) return;
-      await request(item.retry_url,{method:"POST",headers}); await load();
+      if (!await studioConfirm(item.engine==="qwen"?"¿Confirmas que tienes autorización para regenerar esta voz con las mismas opciones?":"¿Crear una nueva narración con las mismas opciones?")) return;
+      await request(item.retry_url,{method:"POST",headers:jobHeaders,...(item.engine==="qwen"?{body:JSON.stringify({authorized:true})}:{})}); await load();
     });
     action(buttons,"Eliminar",async()=>{
       if (!await studioConfirm("¿Eliminar definitivamente el texto, el registro y el audio de este trabajo?")) return;
       if (activeId===item.id) closePlayer();
-      await request(item.delete_url,{method:"DELETE",headers});await load();
+      await request(item.delete_url,{method:"DELETE",headers:jobHeaders});await load();
     },true);
   }
   if (item.error) {
@@ -127,8 +129,10 @@ async function load() {
     if(id===version){status.textContent=error.message;timer=setTimeout(load,5000);}
   }
 }
+const engineFilter=document.getElementById("engine"),voiceFilter=document.getElementById("voice");
+engineFilter.addEventListener("change",()=>{if(engineFilter.value==="qwen")voiceFilter.value="";voiceFilter.disabled=engineFilter.value==="qwen";});
 form.addEventListener("submit",event=>{event.preventDefault();filters=new URLSearchParams(new FormData(form));page=1;load();});
-document.getElementById("reset-filters").addEventListener("click",()=>{form.reset();filters=new URLSearchParams(new FormData(form));page=1;load();});
+document.getElementById("reset-filters").addEventListener("click",()=>{form.reset();voiceFilter.disabled=false;filters=new URLSearchParams(new FormData(form));page=1;load();});
 document.getElementById("refresh-history").addEventListener("click",load);
 prev.addEventListener("click",()=>{if(page>1){page--;load();}});
 next.addEventListener("click",()=>{if(page<pages){page++;load();}});

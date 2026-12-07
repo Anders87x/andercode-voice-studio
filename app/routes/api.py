@@ -64,6 +64,9 @@ def history():
     status = request.args.get("status", "")
     fmt = request.args.get("format", "")
     voice = request.args.get("voice", "")
+    motor = request.args.get("engine", "")
+    if motor not in ("","kokoro","qwen"):
+        return jsonify(error="Motor inválido."),400
     if status not in ("", "queued", "running", *TERMINAL) or fmt not in ("", "wav", "mp3") or voice not in ("", *engine.VOICE_IDS):
         return jsonify(error="Filtro inválido."), 400
     try:
@@ -73,10 +76,30 @@ def history():
             raise ValueError()
     except ValueError:
         return jsonify(error="Paginación inválida."), 400
-    rows, total, page, pages = store().list_jobs(query, status, fmt, voice, page, size)
-    result = []
-    for row in rows:
+    from ..services import unified_history, qwen_jobs
+    from .voice_imports import public_qwen
+    imports_store=current_app.extensions["voice_imports"]
+    entries,total,page,pages=unified_history.list_entries(store(),query,status,fmt,voice,motor,page,size)
+    result=[]
+    for entry in entries:
+        if entry["engine"]=="qwen":
+            row=qwen_jobs.get(imports_store,entry["id"])
+            if not row:
+                continue
+            item=public_qwen(row)
+            item.pop("text",None)
+            item.update(engine="qwen",voice=row["profile_name"] or "Mi voz (referencia manual)",
+                text_preview=row["text"][:160],text_length=len(row["text"]),
+                size_bytes=unified_history.qwen_size(imports_store,row),
+                edit_url=url_for("web.generator",qwen_job=row["id"]),
+                retry_url=url_for("voice_imports.qwen_retry",job_id=row["id"]))
+            result.append(item)
+            continue
+        row=store().get(entry["id"])
+        if not row:
+            continue
         item = public_job(row)
+        item["engine"]="kokoro"
         item.update(text_preview=row["text"][:160], text_length=len(row["text"]),
                     voice=row["voice"], speed=row["speed"], device=row["device"],
                     volume=row["volume"], pause_ms=row["pause_ms"], size_bytes=store().file_size(row),
@@ -85,7 +108,7 @@ def history():
                     retry_url=url_for("api.retry_job", job_id=row["id"]),
                     cancel_url=url_for("api.cancel_job", job_id=row["id"]))
         result.append(item)
-    return jsonify(items=result, total=total, page=page, pages=pages, stats=store().statistics())
+    return jsonify(items=result, total=total, page=page, pages=pages, stats=unified_history.statistics(store(),imports_store))
 
 
 @api.get("/settings")

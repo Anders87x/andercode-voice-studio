@@ -29,6 +29,12 @@ def generator():
     prefs = load_preferences(store())
     text = ""
     notice = ""
+    from ..services import voice_profiles, qwen_jobs, qwen_references
+    imports_store=current_app.extensions["voice_imports"]
+    refs=qwen_references.list_references(imports_store)
+    profiles=[p for p in voice_profiles.list_profiles(imports_store,refs) if p["available"]]
+    manual_ref=None
+    qwen_id=request.args.get("qwen_job")
     job_id = request.args.get("job")
     if job_id:
         try:
@@ -40,15 +46,38 @@ def generator():
         text = job["text"]
         prefs = {key: job[key] for key in prefs}
         notice = "Texto y opciones recuperados del historial. Generar creará un nuevo trabajo."
-    if not job_id and request.args.get("voice") in VOICE_IDS:
+    if qwen_id and not job_id:
+        try:
+            old=qwen_jobs.get(imports_store,str(uuid.UUID(qwen_id)))
+        except ValueError:
+            old=None
+        if not old:
+            abort(404)
+        text=old["text"]
+        prefs.update({key:old[key] for key in ("speed","device","format","volume","pause_ms")})
+        ref=next((r for r in refs if r["id"]==old["clip_id"] and r["transcript"]==old["reference_text"]),None)
+        prefs["voice"]=""
+        notice="Texto y opciones Qwen recuperados. Confirma la autorización para generar de nuevo."
+        if ref:
+            profile=next((p for p in profiles if p["clip_id"]==ref["id"] and p["name"]==old["profile_name"]),None)
+            if profile:
+                prefs["voice"]="profile:"+profile["id"]
+            else:
+                manual_ref=ref
+                prefs["voice"]="reference:"+ref["id"]
+        else:
+            notice+=" La referencia original cambió o no está disponible. Selecciona otra voz explícitamente."
+    if not job_id and not qwen_id and request.args.get("voice") in VOICE_IDS:
         prefs["voice"] = request.args["voice"]
+    elif not job_id and not qwen_id:
+        default=next((p for p in profiles if p["is_default"]),None)
+        if default and qwen_jobs.available():
+            prefs["voice"]="profile:"+default["id"]
     mp3_available = bool(shutil.which("ffmpeg"))
     if prefs["format"] == "mp3" and not mp3_available:
         prefs["format"] = "wav"
         notice += " FFmpeg no disponible: se seleccionó WAV."
-    from ..services import voice_profiles, qwen_jobs
-    profiles = [p for p in voice_profiles.list_profiles(current_app.extensions["voice_imports"]) if p["available"]]
-    return render_template("generator.html", profiles=profiles, qwen_available=qwen_jobs.available(), max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]),
+    return render_template("generator.html", profiles=profiles, manual_ref=manual_ref, qwen_available=qwen_jobs.available(), max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]),
                            voices=VOICES, installed=dependencies_present(), mp3_available=mp3_available,
                            prefs=prefs, initial_text=text, edit_notice=notice)
 

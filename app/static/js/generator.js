@@ -10,8 +10,8 @@ const player = document.getElementById("player");
 const download = document.getElementById("download");
 const resultInfo = document.getElementById("result-info");
 const voiceSelect = document.getElementById("voice");
-const isQwen = () => voiceSelect.value.startsWith("profile:");
-const installed = () => (isQwen()?button.dataset.qwen:button.dataset.kokoro)==="1";
+const isQwen = () => /^(profile|reference):/.test(voiceSelect.value);
+const installed = () => Boolean(voiceSelect.value) && (isQwen()?button.dataset.qwen:button.dataset.kokoro)==="1";
 const requestHeaders = job => job?.status_url?.startsWith("/api/v1/voice-imports/qwen/jobs/") ? {...headers,"X-Voice-Studio":"imports"} : headers;
 const key = "andercode-active-job";
 const headers = {"Content-Type": "application/json", "X-Voice-Studio": "jobs"};
@@ -21,6 +21,7 @@ let pollErrors = 0;
 let submitting = false;
 function updateVoice(){
   document.getElementById("qwen-consent").hidden=!isQwen();
+  document.getElementById("qwen-consent").classList.toggle("d-flex",isQwen());
   document.getElementById("engine-info").textContent=isQwen()?"Qwen3-TTS · velocidad mediante FFmpeg":"Kokoro · velocidad nativa";
   button.disabled=Boolean(active)||submitting||!installed();
 }
@@ -150,7 +151,7 @@ button.addEventListener("click", async () => {
     const job = await jsonRequest(qwen?button.dataset.qwenUrl:button.dataset.url, {
       method:"POST", headers:qwen?{...headers,"X-Voice-Studio":"imports"}:headers,
       body:JSON.stringify({text, voice:voiceSelect.value,
-        ...(qwen?{reference:voiceSelect.selectedOptions[0].dataset.reference,profile:voiceSelect.value.slice(8),authorized:true}:{}),
+        ...(qwen?{reference:voiceSelect.selectedOptions[0].dataset.reference,profile:voiceSelect.value.startsWith("profile:")?voiceSelect.value.slice(8):null,authorized:true}:{}),
         speed:Number(speed.value), device:document.getElementById("device").value,
         format:document.getElementById("format").value, volume:Number(volume.value), pause_ms:Number(pause.value)})
     });

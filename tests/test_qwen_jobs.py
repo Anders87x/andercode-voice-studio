@@ -119,3 +119,31 @@ class QwenJobTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             qwen_jobs.enqueue(self.store,self.clip,"Hola","cpu",True,volume=201)
         self.assertEqual(self.client.get(self.url+"/"+job["id"]).status_code,200)
+
+
+    @patch("app.services.qwen_jobs.available",return_value=True)
+    def test_unified_history_and_retry(self,mock):
+        kokoro=self.app.extensions["voice_jobs"].enqueue("Narración Kokoro","ef_dora",1,"cpu")
+        qwen=qwen_jobs.enqueue(self.store,self.clip,"Narración Qwen","cpu",True,volume=70)
+        history=self.client.get("/api/v1/history").json
+        self.assertEqual(history["total"],2)
+        self.assertEqual(history["stats"]["active"],2)
+        self.assertEqual({i["engine"] for i in history["items"]},{"kokoro","qwen"})
+        filtered=self.client.get("/api/v1/history?engine=qwen").json
+        self.assertEqual(filtered["total"],1)
+        item=filtered["items"][0]
+        self.assertEqual(item["id"],qwen["id"])
+        html=self.client.get(item["edit_url"]).get_data(as_text=True)
+        self.assertIn("reference:"+self.clip,html)
+        self.assertIn("Narración Qwen",html)
+        self.assertEqual(self.client.post(item["retry_url"],json={"authorized":True},headers=self.headers).status_code,409)
+        qwen_jobs.cancel(self.store,qwen["id"])
+        self.assertEqual(self.client.post(item["retry_url"],json={"authorized":False},headers=self.headers).status_code,400)
+        new=self.client.post(item["retry_url"],json={"authorized":True},headers=self.headers)
+        self.assertEqual(new.status_code,202)
+        self.assertEqual(new.json["volume"],70)
+        self.assertNotEqual(new.json["id"],qwen["id"])
+        segments.review(self.store,self.clip,"rejected")
+        self.assertEqual(self.client.post(item["retry_url"],json={"authorized":True},headers=self.headers).status_code,409)
+        self.assertEqual(self.client.get("/api/v1/history?engine=kokoro").json["total"],1)
+        self.assertEqual(self.client.get("/api/v1/history?q=Qwen").json["total"],2)

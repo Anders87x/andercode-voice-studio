@@ -64,7 +64,7 @@ def list_jobs(store):
     return [dict(row) for row in rows]
 
 
-def enqueue(store, clip_id, text, device, authorized, profile_id=None, speed=1.0, volume=100, pause_ms=400, fmt="wav", max_text=MAX_TEXT):
+def enqueue(store, clip_id, text, device, authorized, profile_id=None, speed=1.0, volume=100, pause_ms=400, fmt="wav", max_text=MAX_TEXT, expected_reference_text=None):
     if authorized is not True:
         raise ValueError("Confirma que utilizas tu propia voz o tienes autorización.")
     if not isinstance(clip_id, str) or not isinstance(text, str) or not text.strip() or len(text.strip()) > max_text:
@@ -80,6 +80,8 @@ def enqueue(store, clip_id, text, device, authorized, profile_id=None, speed=1.0
     elif device not in ("cpu", "cuda"):
         raise ValueError("Dispositivo no válido.")
     clip = qwen_references.choose_reference(store, clip_id)
+    if expected_reference_text is not None and clip["transcript"] != expected_reference_text:
+        raise ValueError("La referencia original cambió. Edita el texto y selecciona una voz válida.")
     job_id = str(uuid.uuid4())
     with store.database.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")

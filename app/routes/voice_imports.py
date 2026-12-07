@@ -300,3 +300,27 @@ def profiles_delete(profile_id):
     if not voice_profiles.delete(store(),str(profile_id)):
         return jsonify(error="Perfil no encontrado."),404
     return jsonify(deleted=True)
+
+
+@imports.post("/qwen/jobs/<uuid:job_id>/retry")
+def qwen_retry(job_id):
+    old=qwen_jobs.get(store(),str(job_id))
+    if not old:
+        return jsonify(error="Trabajo no encontrado."),404
+    if old["status"] in ("queued","running"):
+        return jsonify(error="El trabajo sigue activo."),409
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict) or data.get("authorized") is not True:
+        return jsonify(error="Confirma la autorización de la voz."),400
+    if not qwen_jobs.available():
+        return jsonify(error="No se encontró .venv-qwen."),503
+    profiles=voice_profiles.list_profiles(store())
+    profile=next((p["id"] for p in profiles if p["available"] and p["clip_id"]==old["clip_id"] and p["name"]==old["profile_name"]),None)
+    try:
+        job=qwen_jobs.enqueue(store(),old["clip_id"],old["text"],old["device"],True,profile,
+            old["speed"],old["volume"],old["pause_ms"],old["format"],
+            min(qwen_jobs.MAX_TEXT,current_app.config["MAX_TEXT_LENGTH"]),
+            expected_reference_text=old["reference_text"])
+    except ValueError as exc:
+        return jsonify(error=str(exc)),409
+    return jsonify(public_qwen(job)),202

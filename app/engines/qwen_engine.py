@@ -1,4 +1,5 @@
 """Standalone Qwen clone smoke test; never imported by the Kokoro worker."""
+import hashlib
 import io
 import math
 import os
@@ -9,10 +10,12 @@ MAX_TEXT = 250
 
 _cached_model = None
 _cached_device = None
+_cached_prompt = None
+_cached_prompt_key = None
 
 
 def generate_clone(wav, transcript, text, device="cuda"):
-    global _cached_model, _cached_device
+    global _cached_model, _cached_device, _cached_prompt, _cached_prompt_key
     if not isinstance(text,str) or not text.strip() or len(text)>MAX_TEXT:
         raise ValueError("El texto nuevo debe contener entre 1 y 250 caracteres.")
     if not isinstance(transcript,str) or not transcript.strip():
@@ -39,6 +42,8 @@ def generate_clone(wav, transcript, text, device="cuda"):
     offline = os.environ.get("HF_HUB_OFFLINE","").upper() in ("1","TRUE","YES","ON")
     # Eager attention avoids optional FlashAttention installation on Windows.
     if _cached_model is None or _cached_device != device:
+        _cached_prompt = None
+        _cached_prompt_key = None
         _cached_model = None
         _cached_model = Qwen3TTSModel.from_pretrained(MODEL_ID,
             device_map="cuda:0" if device=="cuda" else "cpu",
@@ -47,9 +52,18 @@ def generate_clone(wav, transcript, text, device="cuda"):
     model = _cached_model
     print("Modelo cargado. Generando voz...",flush=True)
     with torch.inference_mode():
-        waves, sr = model.generate_voice_clone(text=text.strip(),language="Spanish",
-            ref_audio=(audio,rate),ref_text=transcript.strip(),
-            x_vector_only_mode=False,max_new_tokens=1024)
+        if callable(getattr(model,"create_voice_clone_prompt",None)):
+            key=(hashlib.sha256(wav).digest(),transcript.strip(),device)
+            if _cached_prompt is None or _cached_prompt_key!=key:
+                _cached_prompt=model.create_voice_clone_prompt(ref_audio=(audio,rate),
+                    ref_text=transcript.strip(),x_vector_only_mode=False)
+                _cached_prompt_key=key
+            waves,sr=model.generate_voice_clone(text=text.strip(),language="Spanish",
+                voice_clone_prompt=_cached_prompt,max_new_tokens=1024)
+        else:
+            waves,sr=model.generate_voice_clone(text=text.strip(),language="Spanish",
+                ref_audio=(audio,rate),ref_text=transcript.strip(),
+                x_vector_only_mode=False,max_new_tokens=1024)
     if not waves:
         raise RuntimeError("Qwen no devolvió audio.")
     samples=np.asarray(waves[0],dtype=np.float32).reshape(-1)
