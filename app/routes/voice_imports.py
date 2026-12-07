@@ -201,8 +201,11 @@ def confirm_transcripts(item_id):
 
 
 def public_qwen(job):
-    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at","profile_name")}
-    if job["status"]=="completed" and (qwen_jobs.folder(store(),job["id"])/"cloned.wav").is_file():
+    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at","profile_name","format","speed","volume","pause_ms")}
+    result.update(qwen_jobs.progress_info(store(),job))
+    result["status_url"]=url_for("voice_imports.qwen_status",job_id=job["id"])
+    result["actual_device"]="automático" if job["device"]=="auto" else job["device"]
+    if job["status"]=="completed" and (qwen_jobs.folder(store(),job["id"])/("cloned."+job["format"])).is_file():
         result["audio_url"]=url_for("voice_imports.qwen_audio",job_id=job["id"])
     result["cancel_url"]=url_for("voice_imports.qwen_cancel",job_id=job["id"])
     result["delete_url"]=url_for("voice_imports.qwen_delete",job_id=job["id"])
@@ -224,10 +227,20 @@ def qwen_create():
     if not qwen_jobs.available():
         return jsonify(error="No se encontró .venv-qwen. Instala el motor primero."),503
     try:
-        job=qwen_jobs.enqueue(store(),data.get("reference"),data.get("text"),data.get("device"),data.get("authorized"),data.get("profile"))
+        job=qwen_jobs.enqueue(store(),data.get("reference"),data.get("text"),data.get("device"),data.get("authorized"),data.get("profile"),
+            data.get("speed",1),data.get("volume",100),data.get("pause_ms",400),data.get("format","wav"),
+            min(qwen_jobs.MAX_TEXT,current_app.config["MAX_TEXT_LENGTH"]))
     except ValueError as exc:
         return jsonify(error=str(exc)),400
     return jsonify(public_qwen(job)),202
+
+
+@imports.get("/qwen/jobs/<uuid:job_id>")
+def qwen_status(job_id):
+    job=qwen_jobs.get(store(),str(job_id))
+    if not job:
+        return jsonify(error="Trabajo no encontrado."),404
+    return jsonify(public_qwen(job))
 
 
 @imports.post("/qwen/jobs/<uuid:job_id>/cancel")
@@ -253,10 +266,10 @@ def qwen_audio(job_id):
     job=qwen_jobs.get(store(),str(job_id))
     if not job or job["status"]!="completed":
         return jsonify(error="Audio no disponible."),404
-    path=qwen_jobs.folder(store(),str(job_id))/"cloned.wav"
+    path=qwen_jobs.folder(store(),str(job_id))/("cloned."+job["format"])
     if not path.is_file():
         return jsonify(error="Archivo no encontrado."),404
-    return send_file(path,mimetype="audio/wav",download_name=f"andercode-qwen-{job_id}.wav")
+    return send_file(path,mimetype="audio/mpeg" if job["format"]=="mp3" else "audio/wav",download_name=f"andercode-qwen-{job_id}.{job['format']}")
 
 
 @imports.get("/profiles")

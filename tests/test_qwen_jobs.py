@@ -107,3 +107,15 @@ class QwenJobTests(unittest.TestCase):
         self.assertTrue(all(not p["available"] for p in voice_profiles.list_profiles(self.store)))
         with self.assertRaises(ValueError):
             qwen_jobs.enqueue(self.store,self.clip,"Texto","cpu",True,first)
+
+
+    def test_extended_options(self):
+        job=qwen_jobs.enqueue(self.store,self.clip,"Hola. "*100,"auto",True,volume=70,pause_ms=600)
+        self.assertEqual(job["volume"],70)
+        self.assertEqual(job["pause_ms"],600)
+        self.assertEqual(job["format"],"wav")
+        self.assertEqual(job["device"],"auto")
+        self.assertGreater(len(job["text"]),250)
+        with self.assertRaises(ValueError):
+            qwen_jobs.enqueue(self.store,self.clip,"Hola","cpu",True,volume=201)
+        self.assertEqual(self.client.get(self.url+"/"+job["id"]).status_code,200)

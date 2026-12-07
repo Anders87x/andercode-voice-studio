@@ -10,11 +10,12 @@ import uuid
 import wave
 
 from . import segments, qwen_references
-from ..engines.qwen_engine import MAX_TEXT
+from .qwen_audio import MAX_TEXT
+from .audio import validate_options, encode_mp3
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_ACTIVE = 5
-TIMEOUT = 900
+TIMEOUT = 7200
 log = logging.getLogger(__name__)
 
 
@@ -35,8 +36,12 @@ def initialize(conn):
         created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )""")
     columns = {row[1] for row in conn.execute("PRAGMA table_info(qwen_jobs)")}
-    if "profile_name" not in columns:
-        conn.execute("ALTER TABLE qwen_jobs ADD COLUMN profile_name TEXT")
+    for name, definition in (
+        ("profile_name","TEXT"),("format","TEXT NOT NULL DEFAULT 'wav'"),
+        ("speed","REAL NOT NULL DEFAULT 1"),("volume","REAL NOT NULL DEFAULT 100"),
+        ("pause_ms","INTEGER NOT NULL DEFAULT 400")):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE qwen_jobs ADD COLUMN {name} {definition}")
 
 
 def folder(store, job_id):
@@ -59,14 +64,20 @@ def list_jobs(store):
     return [dict(row) for row in rows]
 
 
-def enqueue(store, clip_id, text, device, authorized, profile_id=None):
+def enqueue(store, clip_id, text, device, authorized, profile_id=None, speed=1.0, volume=100, pause_ms=400, fmt="wav", max_text=MAX_TEXT):
     if authorized is not True:
         raise ValueError("Confirma que utilizas tu propia voz o tienes autorización.")
-    if not isinstance(clip_id, str) or not isinstance(text, str) or not text.strip() or len(text.strip()) > MAX_TEXT:
-        raise ValueError("Selecciona una referencia y escribe entre 1 y 250 caracteres.")
+    if not isinstance(clip_id, str) or not isinstance(text, str) or not text.strip() or len(text.strip()) > max_text:
+        raise ValueError(f"Selecciona una referencia y escribe entre 1 y {max_text} caracteres.")
+    validate_options(text.strip(),"ef_dora",speed,device,fmt,volume,pause_ms,max_text)
+    if (fmt=="mp3" or speed!=1) and not shutil.which("ffmpeg"):
+        raise ValueError("FFmpeg es necesario para MP3 o cambiar la velocidad.")
     if profile_id is not None and (not isinstance(profile_id, str) or not profile_id):
         raise ValueError("Perfil inválido.")
-    if device not in ("cpu", "cuda"):
+    if device == "auto":
+        # Auto is resolved inside the isolated Qwen interpreter.
+        pass
+    elif device not in ("cpu", "cuda"):
         raise ValueError("Dispositivo no válido.")
     clip = qwen_references.choose_reference(store, clip_id)
     job_id = str(uuid.uuid4())
@@ -85,8 +96,8 @@ def enqueue(store, clip_id, text, device, authorized, profile_id=None):
             if not profile or profile["clip_id"] != clip_id:
                 raise ValueError("El perfil cambió. Actualiza la página.")
             profile_name = profile["name"]
-        conn.execute("""INSERT INTO qwen_jobs(id,clip_id,source_name,reference_text,text,device,profile_name)
-            VALUES(?,?,?,?,?,?,?)""", (job_id, clip_id, clip["source_name"], clip["transcript"], text.strip(), device, profile_name))
+        conn.execute("""INSERT INTO qwen_jobs(id,clip_id,source_name,reference_text,text,device,profile_name,speed,volume,pause_ms,format)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (job_id, clip_id, clip["source_name"], clip["transcript"], text.strip(), device, profile_name,speed,volume,pause_ms,fmt))
     return get(store, job_id)
 
 
@@ -154,7 +165,7 @@ def run_child(path, device, canceled):
             if canceled():
                 return False
             if time.monotonic()-start > TIMEOUT:
-                raise RuntimeError("Qwen superó el límite de 15 minutos.")
+                raise RuntimeError("Qwen superó el límite de 120 minutos. Prueba un texto más corto.")
             time.sleep(.5)
         if child.returncode:
             raise RuntimeError("Qwen no pudo generar audio. Revisa el error en la consola; prueba CPU si falta VRAM.")
@@ -197,15 +208,18 @@ def process_one(store, release=None):
             return True
         path.mkdir(parents=True, exist_ok=False)
         (path/"reference.wav").write_bytes(segments.clip_wav(store,clip))
-        (path/"input.json").write_text(json.dumps({"text":job["text"],"transcript":job["reference_text"]},ensure_ascii=False),encoding="utf-8")
+        (path/"input.json").write_text(json.dumps({"text":job["text"],"transcript":job["reference_text"],"speed":job["speed"],"volume":job["volume"],"pause_ms":job["pause_ms"]},ensure_ascii=False),encoding="utf-8")
         if release:
             release()
         if not canceled() and run_child(path,job["device"],canceled):
             # Validate the actual output before marking complete.
             with wave.open(str(path/"cloned.wav"),"rb") as wav:
                 duration = wav.getnframes()/wav.getframerate()
-                if wav.getnchannels()!=1 or wav.getsampwidth()!=2 or not 0 < duration <= 300:
+                if wav.getnchannels()!=1 or wav.getsampwidth()!=2 or not 0 < duration <= 7200:
                     raise RuntimeError("Audio de salida no válido.")
+            if job["format"] == "mp3" and not canceled():
+                (path/"cloned.mp3").write_bytes(encode_mp3((path/"cloned.wav").read_bytes()))
+                (path/"cloned.wav").unlink()
             success = finish(store,job_id,duration=duration)
         else:
             finish(store,job_id,error="Generación interrumpida.")
@@ -215,7 +229,7 @@ def process_one(store, release=None):
         finish(store,job_id,error=message[:300])
     finally:
         # Keep only the generated audio; reference data stays in the existing library.
-        for name in ("reference.wav","input.json","cloned.part"):
+        for name in ("reference.wav","input.json","cloned.part","progress.json","progress.part"):
             try:
                 (path/name).unlink(missing_ok=True)
             except OSError:
@@ -223,6 +237,22 @@ def process_one(store, release=None):
         if not success:
             try:
                 (path/"cloned.wav").unlink(missing_ok=True)
+                (path/"cloned.mp3").unlink(missing_ok=True)
             except OSError:
                 pass
     return True
+
+
+def progress_info(store,job):
+    if job["status"]=="completed":
+        return {"progress":100,"chunks_done":0,"chunks_total":0}
+    if job["status"]!="running":
+        return {"progress":0,"chunks_done":0,"chunks_total":0}
+    try:
+        data=json.loads((folder(store,job["id"])/"progress.json").read_text(encoding="utf-8"))
+        done,total=data["done"],data["total"]
+        if type(done) is int and type(total) is int and 0<=done<=total and total>0:
+            return {"progress":int(95*done/total),"chunks_done":done,"chunks_total":total}
+    except (OSError,ValueError,KeyError,TypeError):
+        pass
+    return {"progress":0,"chunks_done":0,"chunks_total":0}

@@ -18,7 +18,7 @@
    reference.pause();reference.src=option.dataset.audio;
    $("qwen-transcript").textContent=option.dataset.transcript;
  }
- function count(){$("qwen-count").textContent=text.value.length+" / 250 caracteres";}
+ function count(){$("qwen-count").textContent=text.value.length+" / "+text.maxLength+" caracteres";}
  text.addEventListener("input",count);count();
  function useProfile(){
    if(profile?.value)select.value=profile.selectedOptions[0].dataset.reference;
@@ -36,7 +36,8 @@
  function listen(item){
    playing=item.id;player.src=item.audio_url;result.hidden=false;
    $("qwen-result-text").textContent=item.text;
-   $("qwen-download").href=item.audio_url;$("qwen-download").download="andercode-qwen-"+item.id+".wav";
+   $("qwen-download").href=item.audio_url;$("qwen-download").download="andercode-qwen-"+item.id+"."+item.format;
+   $("qwen-download").textContent="Descargar "+item.format.toUpperCase();
    studioWaveform.load(player,item.audio_url);result.scrollIntoView({block:"nearest"});
  }
  function cell(tr,value){const td=document.createElement("td");td.textContent=value||"";tr.append(td);return td;}
@@ -53,7 +54,7 @@
    cell(tr,item.duration==null?"—":item.duration.toFixed(1)+" s");const td=cell(tr,"");
    if(item.audio_url){
      button(td,"Escuchar",()=>listen(item),"primary");
-     const a=document.createElement("a");a.className="btn btn-sm btn-outline-primary me-1 mb-1";a.href=item.audio_url;a.download="";a.textContent="WAV";td.append(a);
+     const a=document.createElement("a");a.className="btn btn-sm btn-outline-primary me-1 mb-1";a.href=item.audio_url;a.download="";a.textContent=item.format.toUpperCase();td.append(a);
    }
    if(["queued","running"].includes(item.status)){
      if(!item.cancel_requested)button(td,"Cancelar",async()=>{await request(item.cancel_url,{method:"POST",headers});await load();},"danger");
@@ -71,7 +72,7 @@
      history.textContent=data.items.length+" trabajos visibles · "+active.length+" activos"+(available?"":" · Falta .venv-qwen");
      const item=data.items.find(j=>j.id===watch);
      if(item){
-       status.textContent=labels[item.status]+(item.error?" · "+item.error:item.status==="queued"?" · Mantén el worker abierto.":item.status==="running"?" · Cargando modelo o sintetizando.":"");
+       status.textContent=labels[item.status]+(item.error?" · "+item.error:item.status==="queued"?" · Mantén el worker abierto.":item.status==="running"?(item.chunks_total?" · Fragmentos "+item.chunks_done+"/"+item.chunks_total:" · Cargando modelo o sintetizando."):"");
        if(!["queued","running"].includes(item.status)){watch=null;if(item.audio_url)listen(item);}
      }
      if(active.length)timer=setTimeout(load,1500);

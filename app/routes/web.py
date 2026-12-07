@@ -46,7 +46,9 @@ def generator():
     if prefs["format"] == "mp3" and not mp3_available:
         prefs["format"] = "wav"
         notice += " FFmpeg no disponible: se seleccionó WAV."
-    return render_template("generator.html", max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]),
+    from ..services import voice_profiles, qwen_jobs
+    profiles = [p for p in voice_profiles.list_profiles(current_app.extensions["voice_imports"]) if p["available"]]
+    return render_template("generator.html", profiles=profiles, qwen_available=qwen_jobs.available(), max_text=min(MAX_TEXT, current_app.config["MAX_TEXT_LENGTH"]),
                            voices=VOICES, installed=dependencies_present(), mp3_available=mp3_available,
                            prefs=prefs, initial_text=text, edit_notice=notice)
 
@@ -89,7 +91,7 @@ def qwen_test():
     selected = next((p["id"] for p in profiles if p["id"] == requested), None)
     if not selected and not requested:
         selected = next((p["id"] for p in profiles if p["is_default"]), None)
-    return render_template("qwen_test.html", refs=refs, profiles=profiles, selected_profile=selected)
+    return render_template("qwen_test.html", refs=refs, profiles=profiles, selected_profile=selected, max_text=min(MAX_TEXT,current_app.config["MAX_TEXT_LENGTH"]))
 
 
 @web.get("/my-voice/profiles")

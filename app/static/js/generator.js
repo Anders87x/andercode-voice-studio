@@ -9,12 +9,22 @@ const statusText = document.getElementById("generation-status");
 const player = document.getElementById("player");
 const download = document.getElementById("download");
 const resultInfo = document.getElementById("result-info");
-const installed = !button.disabled;
+const voiceSelect = document.getElementById("voice");
+const isQwen = () => voiceSelect.value.startsWith("profile:");
+const installed = () => (isQwen()?button.dataset.qwen:button.dataset.kokoro)==="1";
+const requestHeaders = job => job?.status_url?.startsWith("/api/v1/voice-imports/qwen/jobs/") ? {...headers,"X-Voice-Studio":"imports"} : headers;
 const key = "andercode-active-job";
 const headers = {"Content-Type": "application/json", "X-Voice-Studio": "jobs"};
 let active = null;
 let timer = null;
 let pollErrors = 0;
+let submitting = false;
+function updateVoice(){
+  document.getElementById("qwen-consent").hidden=!isQwen();
+  document.getElementById("engine-info").textContent=isQwen()?"Qwen3-TTS · velocidad mediante FFmpeg":"Kokoro · velocidad nativa";
+  button.disabled=Boolean(active)||submitting||!installed();
+}
+voiceSelect.addEventListener("change",updateVoice);
 
 function remember(job) {
   try { if (job) sessionStorage.setItem(key, JSON.stringify(job)); else sessionStorage.removeItem(key); } catch (_) {}
@@ -65,7 +75,7 @@ async function jsonRequest(url, options) {
   return data;
 }
 function setBusy(value) {
-  button.disabled = value || !installed;
+  button.disabled = value || !installed();
   cancel.hidden = !value;
   cancel.disabled = false;
   progress.hidden = false;
@@ -75,6 +85,7 @@ function finish(job) {
   active = null;
   remember(null);
   setBusy(false);
+  updateVoice();
   progress.value = job.progress || 0;
   if (job.status === "completed" && job.audio_url) {
     player.src = job.audio_url;
@@ -84,7 +95,7 @@ function finish(job) {
     download.hidden = false;
     download.download = "andercode-" + job.id + "." + job.format;
     download.textContent = "Descargar " + job.format.toUpperCase();
-    resultInfo.textContent = job.format.toUpperCase() + " generado · dispositivo: " + job.actual_device;
+    resultInfo.textContent = job.format.toUpperCase() + " generado · dispositivo: " + (job.actual_device || job.device || "—");
     statusText.textContent = "Audio listo.";
   } else if (job.status === "completed") {
     statusText.textContent = "El audio ya no está disponible en el disco.";
@@ -123,18 +134,23 @@ async function poll() {
   if (active === current) timer = setTimeout(poll, pollErrors ? 3000 : 1000);
 }
 button.addEventListener("click", async () => {
-  if (active) return;
+  if (active || submitting) return;
   const text = editor.value.trim();
   if (!text || text.length > Number(button.dataset.limit)) {
     statusText.textContent = "Escribe entre 1 y " + button.dataset.limit + " caracteres.";
     return;
   }
+  const qwen=isQwen();
+  if(qwen && !document.getElementById("qwen-authorized").checked){statusText.textContent="Confirma la autorización de la voz.";return;}
+  if(qwen && Number(speed.value)!==1 && button.dataset.ffmpeg!=="1"){statusText.textContent="El ajuste de velocidad Qwen requiere FFmpeg.";return;}
+  submitting=true;
   button.disabled = true;
   statusText.textContent = "Enviando trabajo...";
   try {
-    const job = await jsonRequest(button.dataset.url, {
-      method:"POST", headers,
-      body:JSON.stringify({text, voice:document.getElementById("voice").value,
+    const job = await jsonRequest(qwen?button.dataset.qwenUrl:button.dataset.url, {
+      method:"POST", headers:qwen?{...headers,"X-Voice-Studio":"imports"}:headers,
+      body:JSON.stringify({text, voice:voiceSelect.value,
+        ...(qwen?{reference:voiceSelect.selectedOptions[0].dataset.reference,profile:voiceSelect.value.slice(8),authorized:true}:{}),
         speed:Number(speed.value), device:document.getElementById("device").value,
         format:document.getElementById("format").value, volume:Number(volume.value), pause_ms:Number(pause.value)})
     });
@@ -145,15 +161,14 @@ button.addEventListener("click", async () => {
     poll();
   } catch (error) {
     statusText.textContent = error.message;
-    button.disabled = !installed;
-  }
+  } finally { submitting=false;updateVoice(); }
 });
 cancel.addEventListener("click", async () => {
   if (!active) return;
   const current = active;
   cancel.disabled = true;
   try {
-    const job = await jsonRequest(current.cancel_url, {method:"POST",headers});
+    const job = await jsonRequest(current.cancel_url, {method:"POST",headers:requestHeaders(current)});
     if (active !== current) return;
     if (["completed","failed","canceled"].includes(job.status)) finish(job);
     else statusText.textContent = "Cancelación solicitada...";
@@ -161,9 +176,10 @@ cancel.addEventListener("click", async () => {
     if (active === current) { statusText.textContent = error.message; cancel.disabled = false; }
   }
 });
+updateVoice();
 const previous = restore();
 if (previous && typeof previous.id === "string" &&
-    previous.status_url === "/api/v1/jobs/" + previous.id &&
+    ["/api/v1/jobs/", "/api/v1/voice-imports/qwen/jobs/"].some(prefix=>previous.status_url===prefix+previous.id) &&
     previous.cancel_url === previous.status_url + "/cancel") {
   active = previous;
   setBusy(true);

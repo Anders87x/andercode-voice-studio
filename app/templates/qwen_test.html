@@ -3,7 +3,7 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/qwen.css') }}">{% endblock %}
 {% block content %}
 <a class="btn btn-outline-secondary mb-3" href="{{ url_for('web.my_voice') }}">← Mi voz</a>
-<h1>Clonar mi voz</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2C</p>
+<h1>Clonar mi voz</h1><p class="muted">Qwen3-TTS 0.6B Base · Español · Fase 2.2D</p>
 <div class="notice">Generación local en segundo plano. El worker usa .venv-qwen y libera el modelo Kokoro antes de iniciar. Mantén Voice Studio abierto. No requiere entrenamiento.</div>
 <div class="qwen-grid">
 <section class="panel">
@@ -24,7 +24,7 @@
 <h2>02 · Nueva narración</h2>
 <form id="qwen-form" data-url="{{ url_for('voice_imports.qwen_list') }}">
 <label for="qwen-text">Texto que quieres narrar</label>
-<textarea id="qwen-text" rows="5" maxlength="250" required>Hola muchachos, bienvenidos a un nuevo video de AnderCode.</textarea>
+<textarea id="qwen-text" rows="5" maxlength="{{ max_text }}" required>Hola muchachos, bienvenidos a un nuevo video de AnderCode.</textarea>
 <p id="qwen-count" class="small muted"></p>
 <label for="qwen-device">Dispositivo</label>
 <select id="qwen-device"><option value="cuda">NVIDIA CUDA</option><option value="cpu">CPU (más lento)</option></select>
@@ -43,7 +43,7 @@
 </section>
 <section class="panel">
 <div class="d-flex justify-content-between align-items-center gap-2"><h2>04 · Historial de clonaciones</h2><button type="button" id="qwen-refresh" class="btn btn-outline-secondary btn-sm">Actualizar</button></div>
-<p id="qwen-history-status" class="muted" role="status"></p>
+<p class="small muted">Para velocidad, volumen, pausas y MP3 utiliza <a href="{{ url_for('web.generator') }}">el generador principal</a>.</p><p id="qwen-history-status" class="muted" role="status"></p>
 <div class="table-responsive"><table class="table align-middle qwen-table"><thead><tr><th>Texto / fecha</th><th>Referencia</th><th>Dispositivo</th><th>Estado</th><th>Duración</th><th>Acciones</th></tr></thead><tbody id="qwen-rows"></tbody></table></div>
 <p class="small muted">Se muestran hasta 50 trabajos, con los activos primero. Las pruebas anteriores de consola siguen en storage/qwen-tests/.</p>
 </section>

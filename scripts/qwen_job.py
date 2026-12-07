@@ -35,7 +35,7 @@ def watch_parent(pid, stop):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--folder",type=Path,required=True)
-    parser.add_argument("--device",choices=["cpu","cuda"],required=True)
+    parser.add_argument("--device",choices=["auto","cpu","cuda"],required=True)
     parser.add_argument("--parent",type=int,required=True)
     args=parser.parse_args()
     # On Windows a venv redirector may be the immediate parent.
@@ -44,7 +44,16 @@ def main():
     threading.Thread(target=watch_parent,args=(args.parent,args.folder/"stop"),daemon=True).start()
     from app.engines.qwen_engine import generate_clone
     data=json.loads((args.folder/"input.json").read_text(encoding="utf-8"))
-    audio,_=generate_clone((args.folder/"reference.wav").read_bytes(),data["transcript"],data["text"],args.device)
+    from app.services.qwen_audio import render
+    def progress(done,total):
+        tmp=args.folder/"progress.part"
+        tmp.write_text(json.dumps({"done":done,"total":total}),encoding="utf-8")
+        tmp.replace(args.folder/"progress.json")
+    device=args.device
+    if device=="auto":
+        import torch
+        device="cuda" if torch.cuda.is_available() else "cpu"
+    audio=render(data,(args.folder/"reference.wav").read_bytes(),device,generate_clone,progress)
     temp=args.folder/"cloned.part"
     temp.write_bytes(audio)
     temp.replace(args.folder/"cloned.wav")

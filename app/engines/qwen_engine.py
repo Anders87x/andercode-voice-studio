@@ -7,7 +7,12 @@ MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 MAX_TEXT = 250
 
 
+_cached_model = None
+_cached_device = None
+
+
 def generate_clone(wav, transcript, text, device="cuda"):
+    global _cached_model, _cached_device
     if not isinstance(text,str) or not text.strip() or len(text)>MAX_TEXT:
         raise ValueError("El texto nuevo debe contener entre 1 y 250 caracteres.")
     if not isinstance(transcript,str) or not transcript.strip():
@@ -33,9 +38,13 @@ def generate_clone(wav, transcript, text, device="cuda"):
     print("Cargando",MODEL_ID,"|",device,"|",dtype,flush=True)
     offline = os.environ.get("HF_HUB_OFFLINE","").upper() in ("1","TRUE","YES","ON")
     # Eager attention avoids optional FlashAttention installation on Windows.
-    model = Qwen3TTSModel.from_pretrained(MODEL_ID,
-        device_map="cuda:0" if device=="cuda" else "cpu",
-        dtype=dtype,attn_implementation="eager",local_files_only=offline)
+    if _cached_model is None or _cached_device != device:
+        _cached_model = None
+        _cached_model = Qwen3TTSModel.from_pretrained(MODEL_ID,
+            device_map="cuda:0" if device=="cuda" else "cpu",
+            dtype=dtype,attn_implementation="eager",local_files_only=offline)
+        _cached_device = device
+    model = _cached_model
     print("Modelo cargado. Generando voz...",flush=True)
     with torch.inference_mode():
         waves, sr = model.generate_voice_clone(text=text.strip(),language="Spanish",

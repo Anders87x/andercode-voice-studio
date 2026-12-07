@@ -3,10 +3,10 @@
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/generator.css') }}">{% endblock %}
 {% block content %}
 <h1>Generar voz</h1>
-<p class="muted">Generación en segundo plano con Kokoro y voces en español.</p>
+<p class="muted">Generación en segundo plano con Kokoro y tus perfiles Qwen en español.</p>
 <div class="notice" role="status">Hasta {{ max_text }} caracteres, divididos automáticamente en fragmentos. Mantén worker.py abierto en otra terminal.</div>
 {% if edit_notice %}<p class="notice">{{ edit_notice }}</p>{% endif %}
-{% if not installed %}<div class="alert alert-warning">Instala requirements-tts.txt y reinicia el servidor para habilitar el motor.</div>{% endif %}
+{% if not installed %}<div class="alert alert-warning">Kokoro no está disponible. Los perfiles Qwen pueden funcionar por separado.</div>{% endif %}
 <div class="generator-grid">
   <section class="panel">
     <h2>01 · Editor de texto</h2>
@@ -20,7 +20,10 @@
   <section class="panel">
     <h2>02 · Configuración de voz</h2>
     <label for="voice">Voz</label>
-    <select id="voice">{% for voice in voices %}<option value="{{ voice.id }}" {% if prefs.voice == voice.id %}selected{% endif %}>{{ voice.name }} · {{ voice.gender }}</option>{% endfor %}</select>
+    <select id="voice"><optgroup label="Kokoro">{% for voice in voices %}<option value="{{ voice.id }}" {% if prefs.voice == voice.id %}selected{% endif %}>{{ voice.name }} · {{ voice.gender }}</option>{% endfor %}</optgroup>{% if profiles %}<optgroup label="Mis voces · Qwen">{% for p in profiles %}<option value="profile:{{ p.id }}" data-reference="{{ p.clip_id }}">{{ p.name }}</option>{% endfor %}</optgroup>{% endif %}</select>
+    <p id="engine-info" class="small muted"></p>
+    <label id="qwen-consent" hidden class="d-flex gap-2 align-items-start"><input type="checkbox" id="qwen-authorized"> Confirmo que tengo autorización para utilizar esta voz.</label>
+    <a href="{{ url_for('web.voice_profiles') }}" class="small">Administrar mis voces</a>
     <label for="speed">Velocidad: <output id="speed-value">{{ prefs.speed }}x</output></label>
     <input id="speed" type="range" min="0.5" max="2" step="0.1" value="{{ prefs.speed }}">
     <label for="device">Procesamiento</label>
@@ -31,12 +34,12 @@
     <input id="volume" type="range" class="w-100" min="0" max="200" step="5" value="{{ prefs.volume }}">
     <label for="pause-ms">Pausa entre párrafos: <output id="pause-value">{{ prefs.pause_ms }} ms</output></label>
     <input id="pause-ms" type="range" class="w-100" min="0" max="2000" step="100" value="{{ prefs.pause_ms }}">
-    <button type="button" id="generate" data-url="{{ url_for('api.create_job') }}" data-limit="{{ max_text }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
+    <button type="button" id="generate" data-url="{{ url_for('api.create_job') }}" data-limit="{{ max_text }}" data-kokoro="{{ 1 if installed else 0 }}" data-qwen="{{ 1 if qwen_available else 0 }}" data-qwen-url="{{ url_for('voice_imports.qwen_list') }}" data-ffmpeg="{{ 1 if mp3_available else 0 }}" class="btn btn-primary generate-button" {% if not installed %}disabled{% endif %}>Generar audio</button>
     <button type="button" id="cancel-job" class="btn btn-outline-danger w-100" hidden>Cancelar generación</button>
     <progress id="job-progress" value="0" max="100" class="w-100 mt-3" hidden aria-label="Estado de generación"></progress>
     <p id="generation-status" class="muted small" role="status"></p>
   </section>
 </div>
-<section class="panel output-panel"><h2>03 · Resultado</h2><p id="result-info" class="muted">Los audios generados aparecerán aquí y en el historial.</p><div class="waveform" data-wave-for="player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>
+<section class="panel output-panel"><h2>03 · Resultado</h2><p id="result-info" class="muted">Los audios aparecerán aquí y en el historial de su motor. <a href="{{ url_for('web.qwen_test') }}">Historial de mi voz</a></p><div class="waveform" data-wave-for="player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/generator.js') }}" defer></script>{% endblock %}
