@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static',filename='css/dashboard.css') }}">{% endblock %}
+{% block content %}
+<div id="dashboard" data-url="{{ url_for('api.dashboard') }}">
+<section class="studio-hero">
+  <div><p class="eyebrow">TU ESTUDIO DE AUDIO LOCAL</p><h1>Dashboard</h1><p class="muted">Crea narraciones, explora tus voces y revisa tu actividad en un solo lugar.</p>
+  <div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{{ url_for('web.generator') }}">＋ Generar audio</a><a class="btn btn-outline-primary" href="{{ url_for('web.voice_profiles') }}">Mis perfiles</a></div></div>
+  <div class="hero-signal" aria-hidden="true">{% for h in [30,48,28,70,90,58,112,78,40,67,35,22] %}<i style="--bar:{{ h }}px"></i>{% endfor %}</div>
+</section>
+<div class="dashboard-toolbar"><p class="muted" id="dashboard-status" role="status">Cargando datos locales…</p><button type="button" class="btn btn-outline-secondary btn-sm" id="dashboard-refresh">Actualizar</button></div>
+<div class="dashboard-metrics">
+{% for key,label in [('total','Narraciones registradas'),('completed','Completadas'),('active','En cola / procesando'),('storage','Espacio ocupado')] %}
+<div class="panel metric"><span>{{ label }}</span><strong id="metric-{{ key }}">—</strong></div>{% endfor %}
+</div>
+<div class="dashboard-grid">
+<section class="panel"><h2>Actividad por motor</h2><p class="muted small">Distribución de trabajos registrados, incluidos errores y cancelaciones.</p><div id="motor-activity"></div></section>
+<section class="panel"><h2>Rendimiento de generación</h2><p class="muted small">Promedio de trabajos completados medidos desde 0.3.0; incluye carga, síntesis y exportación, no espera en cola.</p><div id="motor-performance"></div></section>
+<section class="panel"><h2>Mi voz</h2><div class="dashboard-list"><div><span>Grabaciones extraídas</span><strong id="metric-recordings">—</strong></div><div><span>Fragmentos confirmados</span><strong id="metric-confirmed">—</strong></div><div><span>Perfiles disponibles</span><strong id="metric-profiles">—</strong></div><div><span>Perfil predeterminado</span><strong id="metric-default">—</strong></div></div><a class="btn btn-outline-primary mt-3" href="{{ url_for('web.my_voice') }}">Administrar mi voz</a></section>
+<section class="panel"><h2>Entorno local</h2><p class="muted small">Detección de dependencias y ejecutables, no una prueba de inferencia ni de CUDA.</p><div class="dashboard-list" id="environment-list"></div><a class="btn btn-outline-secondary mt-3" href="{{ url_for('web.settings') }}">Configuración y diagnóstico</a></section>
+</div>
+<section class="panel"><div class="d-flex align-items-center justify-content-between flex-wrap gap-2"><h2>Actividad reciente</h2><a href="{{ url_for('web.history') }}" class="btn btn-outline-primary btn-sm">Ver historial</a></div><div id="recent-activity"></div></section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='js/dashboard.js') }}" defer></script>{% endblock %}

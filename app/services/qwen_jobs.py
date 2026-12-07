@@ -39,7 +39,7 @@ def initialize(conn):
     for name, definition in (
         ("profile_name","TEXT"),("format","TEXT NOT NULL DEFAULT 'wav'"),
         ("speed","REAL NOT NULL DEFAULT 1"),("volume","REAL NOT NULL DEFAULT 100"),
-        ("pause_ms","INTEGER NOT NULL DEFAULT 400")):
+        ("pause_ms","INTEGER NOT NULL DEFAULT 400"),("elapsed_seconds","REAL"),("actual_device","TEXT")):
         if name not in columns:
             conn.execute(f"ALTER TABLE qwen_jobs ADD COLUMN {name} {definition}")
 
@@ -121,15 +121,16 @@ def cancel(store, job_id):
     return get(store, job_id)
 
 
-def finish(store, job_id, duration=None, error=None):
+def finish(store, job_id, duration=None, error=None, elapsed_seconds=None, actual_device=None):
     with store.database.connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT status,cancel_requested FROM qwen_jobs WHERE id=?", (job_id,)).fetchone()
         if not row or row["status"] != "running":
             return False
         status = "canceled" if row["cancel_requested"] else "failed" if error else "completed"
-        conn.execute("UPDATE qwen_jobs SET status=?,duration=?,error=? WHERE id=?",
-            (status, duration if status=="completed" else None, error if status=="failed" else None, job_id))
+        conn.execute("UPDATE qwen_jobs SET status=?,duration=?,error=?,elapsed_seconds=?,actual_device=? WHERE id=?",
+            (status, duration if status=="completed" else None, error if status=="failed" else None, elapsed_seconds if status=="completed" else None,
+             actual_device if status=="completed" else None, job_id))
         return status == "completed"
 
 
@@ -201,6 +202,7 @@ def process_one(store, release=None):
         current = get(store, job_id)
         return not current or bool(current["cancel_requested"])
     success = False
+    started=time.monotonic()
     try:
         clip = qwen_references.choose_reference(store, job["clip_id"])
         if clip["transcript"] != job["reference_text"]:
@@ -222,7 +224,14 @@ def process_one(store, release=None):
             if job["format"] == "mp3" and not canceled():
                 (path/"cloned.mp3").write_bytes(encode_mp3((path/"cloned.wav").read_bytes()))
                 (path/"cloned.wav").unlink()
-            success = finish(store,job_id,duration=duration)
+            actual=job["device"] if job["device"] in ("cpu","cuda") else None
+            try:
+                resolved=(path/"device.txt").read_text(encoding="utf-8").strip()
+                if resolved in ("cpu","cuda"):
+                    actual=resolved
+            except OSError:
+                pass
+            success = finish(store,job_id,duration=duration,elapsed_seconds=time.monotonic()-started,actual_device=actual)
         else:
             finish(store,job_id,error="Generación interrumpida.")
     except Exception as exc:
@@ -231,7 +240,7 @@ def process_one(store, release=None):
         finish(store,job_id,error=message[:300])
     finally:
         # Keep only the generated audio; reference data stays in the existing library.
-        for name in ("reference.wav","input.json","cloned.part","progress.json","progress.part"):
+        for name in ("reference.wav","input.json","cloned.part","progress.json","progress.part","device.txt","stop"):
             try:
                 (path/name).unlink(missing_ok=True)
             except OSError:

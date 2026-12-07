@@ -49,6 +49,7 @@ def process_one(store):
     if not job:
         return False
     job_id = job["id"]
+    started=time.monotonic()
     try:
         wav, actual = generate(job, lambda done, total: store.update_progress(job_id, done, total),
                                lambda: store.cancellation_requested(job_id), synthesize=engine.synthesize)
@@ -57,7 +58,7 @@ def process_one(store):
             store.cleanup(job_id)
             return True
         store.save_audio(job_id, wav, job["format"])
-        if not store.finish(job_id, actual=actual):
+        if not store.finish(job_id, actual=actual, elapsed_seconds=time.monotonic()-started):
             store.cleanup(job_id)
         log.info("Trabajo finalizado: %s", job_id)
     except engine.GenerationCanceled:

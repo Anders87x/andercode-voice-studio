@@ -9,6 +9,7 @@ const statusText = document.getElementById("generation-status");
 const player = document.getElementById("player");
 const download = document.getElementById("download");
 const resultInfo = document.getElementById("result-info");
+const elapsedInfo=document.getElementById("generation-elapsed");
 const voiceSelect = document.getElementById("voice");
 const isQwen = () => /^(profile|reference):/.test(voiceSelect.value);
 const installed = () => Boolean(voiceSelect.value) && (isQwen()?button.dataset.qwen:button.dataset.kokoro)==="1";
@@ -88,6 +89,8 @@ function finish(job) {
   setBusy(false);
   updateVoice();
   progress.value = job.progress || 0;
+  elapsedInfo.hidden=job.elapsed_seconds==null;
+  if(!elapsedInfo.hidden)elapsedInfo.textContent="Tiempo de procesamiento: "+Number(job.elapsed_seconds).toFixed(1)+" s";
   if (job.status === "completed" && job.audio_url) {
     player.src = job.audio_url;
     player.hidden = false;
@@ -146,6 +149,7 @@ button.addEventListener("click", async () => {
   if(qwen && Number(speed.value)!==1 && button.dataset.ffmpeg!=="1"){statusText.textContent="El ajuste de velocidad Qwen requiere FFmpeg.";return;}
   submitting=true;
   button.disabled = true;
+  elapsedInfo.hidden=true;
   statusText.textContent = "Enviando trabajo...";
   try {
     const job = await jsonRequest(qwen?button.dataset.qwenUrl:button.dataset.url, {

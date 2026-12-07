@@ -31,7 +31,7 @@ def store():
 
 
 def public_job(job):
-    result = {key: job[key] for key in ("id", "status", "progress", "cancel_requested", "actual_device", "error", "created_at", "updated_at", "format", "chunks_done", "chunks_total")}
+    result = {key: job[key] for key in ("id", "status", "progress", "cancel_requested", "actual_device", "error", "created_at", "updated_at", "format", "chunks_done", "chunks_total", "elapsed_seconds")}
     if job["status"] == "completed" and store().file_size(job) is not None:
         result["audio_url"] = url_for("api.download", job_id=job["id"])
     return result
@@ -214,3 +214,9 @@ def download(job_id):
 @api.post("/preview")
 def preview():
     return jsonify(error="Usa POST /api/v1/jobs para generar audio en segundo plano."), 410
+
+
+@api.get("/dashboard")
+def dashboard():
+    from ..services.dashboard import overview
+    return jsonify(overview(store(),current_app.extensions["voice_imports"]))

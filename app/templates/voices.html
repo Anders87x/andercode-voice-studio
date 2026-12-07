@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Voces{% endblock %}
 {% block content %}
-<h1>Biblioteca de voces</h1><p class="muted">Explora las voces en español de Kokoro. Escucha una muestra real generada por tu equipo.</p>
+<h1>Biblioteca de voces</h1><p class="muted">Explora las voces de Kokoro y tus perfiles personalizados de Qwen.</p>
 {% if not installed %}<div class="alert alert-warning">Instala requirements-tts.txt para generar muestras.</div>{% endif %}
 <div class="notice">Las muestras usan la cola local y quedan registradas en el historial. Mantén el trabajador activo; la primera prueba de cada voz puede descargar sus pesos.</div>
 <div class="voice-grid" id="voice-catalog" data-url="{{ url_for('api.create_job') }}" data-device="{{ prefs.device }}">
@@ -15,7 +15,10 @@
 </section>
 {% endfor %}
 </div>
-<section class="panel"><h2>Previsualización de voz</h2><p id="voice-preview-status" role="status" class="muted">Selecciona una voz para escucharla.</p><button id="voice-cancel" type="button" class="btn btn-outline-danger" hidden>Cancelar muestra</button>
+<section class="panel"><h2>Previsualización de Kokoro</h2><p id="voice-preview-status" role="status" class="muted">Selecciona una voz para escucharla.</p><button id="voice-cancel" type="button" class="btn btn-outline-danger" hidden>Cancelar muestra</button>
 <div class="waveform" data-wave-for="voice-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="voice-player" controls hidden preload="none"></audio></section>
+<section class="panel"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h2>Mis voces · Qwen</h2><a class="btn btn-outline-primary" href="{{ url_for('web.voice_profiles') }}">Administrar perfiles</a></div>
+{% if not profiles %}<p class="muted">Todavía no tienes perfiles personalizados.</p>{% endif %}
+<div class="voice-grid">{% for p in profiles %}<div class="panel voice-card"><div class="voice-avatar" aria-hidden="true">◇</div><h2>{{ p.name }}</h2><p class="muted">{{ p.description or 'Voz personalizada' }}</p><p class="small muted">{{ 'Predeterminado · ' if p.is_default else '' }}{{ 'Referencia disponible' if p.available else 'Referencia no disponible' }}</p>{% if p.available and qwen_available %}<a class="btn btn-primary" href="{{ url_for('web.generator',profile=p.id) }}">Usar en el generador</a>{% endif %}</div>{% endfor %}</div></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/voices.js') }}" defer></script>{% endblock %}

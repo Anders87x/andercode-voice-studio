@@ -71,9 +71,12 @@ function render(item) {
   const motor=document.createElement("small");motor.className="muted d-block";motor.textContent=item.engine==="qwen"?"Qwen3-TTS":"Kokoro";voiceCell.append(motor);
   const jobHeaders=item.engine==="qwen"?{"X-Voice-Studio":"imports","Content-Type":"application/json"}:headers;
   cell(tr,item.format.toUpperCase());
-  cell(tr,states[item.status] + (item.status==="running" ? " · "+item.progress+"%" : "") +
+  const stateCell=cell(tr,states[item.status] + (item.status==="running" ? " · "+item.progress+"%" : "") +
     (item.status==="completed" && !item.audio_url ? " · archivo ausente" : "") +
     (item.cancel_requested && item.status==="running" ? " · cancelando" : ""));
+  stateCell.className="";
+  const stateBadge=document.createElement("span");stateBadge.className="job-state state-"+item.status;stateBadge.textContent=stateCell.textContent;stateCell.replaceChildren(stateBadge);
+  cell(tr,item.elapsed_seconds==null?"—":Number(item.elapsed_seconds).toFixed(1)+" s");
   cell(tr,bytes(item.size_bytes));
   const buttons = document.createElement("div");
   buttons.className = "history-actions";

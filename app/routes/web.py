@@ -69,6 +69,13 @@ def generator():
             notice+=" La referencia original cambió o no está disponible. Selecciona otra voz explícitamente."
     if not job_id and not qwen_id and request.args.get("voice") in VOICE_IDS:
         prefs["voice"] = request.args["voice"]
+    elif not job_id and not qwen_id and request.args.get("profile"):
+        selected=next((p for p in profiles if p["id"]==request.args.get("profile")),None)
+        if selected:
+            prefs["voice"]="profile:"+selected["id"]
+        else:
+            prefs["voice"]=""
+            notice="Perfil no disponible. Selecciona una voz."
     elif not job_id and not qwen_id:
         default=next((p for p in profiles if p["is_default"]),None)
         if default and qwen_jobs.available():
@@ -84,7 +91,9 @@ def generator():
 
 @web.get("/voices")
 def voices():
-    return render_template("voices.html", voices=VOICES, installed=dependencies_present(), prefs=load_preferences(store()))
+    from ..services import voice_profiles, qwen_jobs
+    profiles=voice_profiles.list_profiles(current_app.extensions["voice_imports"])
+    return render_template("voices.html", voices=VOICES, profiles=profiles, qwen_available=qwen_jobs.available(), installed=dependencies_present(), prefs=load_preferences(store()))
 
 
 @web.get("/history")
@@ -127,3 +136,8 @@ def qwen_test():
 def voice_profiles():
     from ..services.qwen_references import list_references
     return render_template("voice_profiles.html", refs=list_references(current_app.extensions["voice_imports"]))
+
+
+@web.get("/dashboard")
+def dashboard():
+    return render_template("dashboard.html")

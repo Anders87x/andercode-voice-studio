@@ -10,6 +10,14 @@
     label();
     document.dispatchEvent(new Event("studio-theme"));
   });
+  const nav=document.getElementById("main-nav"), navToggle=document.getElementById("nav-toggle");
+  const mobile=window.matchMedia("(max-width:760px)");
+  function layoutNav(){navToggle.hidden=!mobile.matches;nav.hidden=mobile.matches;navToggle.setAttribute("aria-expanded",String(!nav.hidden));}
+  if(nav&&navToggle){
+    layoutNav();
+    mobile.addEventListener("change",layoutNav);
+    navToggle.addEventListener("click",()=>{nav.hidden=!nav.hidden;navToggle.setAttribute("aria-expanded",String(!nav.hidden));});
+  }
   const dialog = document.getElementById("studio-dialog");
   let pending = false;
   window.studioConfirm = message => {

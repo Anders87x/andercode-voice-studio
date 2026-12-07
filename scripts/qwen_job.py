@@ -53,6 +53,7 @@ def main():
     if device=="auto":
         import torch
         device="cuda" if torch.cuda.is_available() else "cpu"
+    (args.folder/"device.txt").write_text(device,encoding="utf-8")
     audio=render(data,(args.folder/"reference.wav").read_bytes(),device,generate_clone,progress)
     temp=args.folder/"cloned.part"
     temp.write_bytes(audio)

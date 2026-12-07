@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Generar voz</h1>
 <p class="muted">Generación en segundo plano con Kokoro y tus perfiles Qwen en español.</p>
-<div class="notice" role="status">Hasta {{ max_text }} caracteres, divididos automáticamente en fragmentos. Mantén worker.py abierto en otra terminal.</div>
+<div class="notice" role="status">Hasta {{ max_text }} caracteres, divididos automáticamente en fragmentos. Mantén Voice Studio abierto mientras se genera el audio.</div>
 {% if edit_notice %}<p class="notice">{{ edit_notice }}</p>{% endif %}
 {% if not installed %}<div class="alert alert-warning">Kokoro no está disponible. Los perfiles Qwen pueden funcionar por separado.</div>{% endif %}
 <div class="generator-grid">
@@ -38,6 +38,7 @@
     <button type="button" id="cancel-job" class="btn btn-outline-danger w-100" hidden>Cancelar generación</button>
     <progress id="job-progress" value="0" max="100" class="w-100 mt-3" hidden aria-label="Estado de generación"></progress>
     <p id="generation-status" class="muted small" role="status"></p>
+    <p id="generation-elapsed" class="small muted" hidden></p>
   </section>
 </div>
 <section class="panel output-panel"><h2>03 · Resultado</h2><p id="result-info" class="muted">Los audios aparecerán aquí y en el <a href="{{ url_for('web.history') }}">historial unificado</a>.</p><div class="waveform" data-wave-for="player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="player" controls hidden style="width:100%"></audio><a id="download" class="btn btn-outline-primary mt-2" download hidden>Descargar audio</a></section>

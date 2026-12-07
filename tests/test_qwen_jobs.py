@@ -147,3 +147,27 @@ class QwenJobTests(unittest.TestCase):
         self.assertEqual(self.client.post(item["retry_url"],json={"authorized":True},headers=self.headers).status_code,409)
         self.assertEqual(self.client.get("/api/v1/history?engine=kokoro").json["total"],1)
         self.assertEqual(self.client.get("/api/v1/history?q=Qwen").json["total"],2)
+
+
+    def test_dashboard_metrics(self):
+        jobs=self.app.extensions["voice_jobs"]
+        k=jobs.enqueue("Kokoro","ef_dora",1,"cpu")
+        jobs.claim()
+        jobs.finish(k["id"],actual="cpu",elapsed_seconds=2.5)
+        q=qwen_jobs.enqueue(self.store,self.clip,"Qwen","auto",True)
+        qwen_jobs.claim(self.store)
+        qwen_jobs.finish(self.store,q["id"],duration=1,elapsed_seconds=6.5,actual_device="cpu")
+        data=self.client.get("/api/v1/dashboard").json
+        self.assertEqual(data["stats"]["total"],2)
+        self.assertEqual(data["stats"]["completed"],2)
+        self.assertEqual(data["engines"][0]["average_seconds"],2.5)
+        self.assertEqual(data["engines"][1]["average_seconds"],6.5)
+        self.assertEqual(data["confirmed"],1)
+        self.assertEqual(qwen_jobs.get(self.store,q["id"])["actual_device"],"cpu")
+        self.assertEqual(self.client.get("/dashboard").status_code,200)
+        old=jobs.enqueue("Anterior","ef_dora",1,"cpu")
+        jobs.claim()
+        jobs.finish(old["id"],actual="cpu")
+        data=self.client.get("/api/v1/dashboard").json
+        self.assertEqual(data["engines"][0]["completed"],2)
+        self.assertEqual(data["engines"][0]["measured"],1)

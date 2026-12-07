@@ -22,7 +22,7 @@
     <div class="mt-3 d-flex flex-wrap gap-2"><button class="btn btn-primary" type="submit">Buscar</button><button class="btn btn-outline-secondary" id="reset-filters" type="button">Limpiar filtros</button><button class="btn btn-outline-secondary" id="refresh-history" type="button">Actualizar</button></div>
   </form>
   <p class="muted mt-3" id="history-status" role="status"></p>
-  <div class="table-responsive"><table class="table align-middle history-table"><thead><tr><th>Fecha / texto</th><th>Voz / motor</th><th>Formato</th><th>Estado</th><th>Tamaño</th><th>Acciones</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+  <div class="table-responsive"><table class="table align-middle history-table"><thead><tr><th>Fecha / texto</th><th>Voz / motor</th><th>Formato</th><th>Estado</th><th>Tiempo de proceso</th><th>Tamaño</th><th>Acciones</th></tr></thead><tbody id="history-rows"></tbody></table></div>
   <div class="history-pages"><button id="prev-page" class="btn btn-outline-secondary" type="button">Anterior</button><span id="page-label"></span><button id="next-page" class="btn btn-outline-secondary" type="button">Siguiente</button></div>
 </section>
 <section class="panel" id="history-player-panel" hidden><h2>Reproductor</h2><p id="history-player-title"></p><div class="waveform" data-wave-for="history-player" hidden><canvas aria-hidden="true"></canvas><p role="status"></p></div><audio id="history-player" controls preload="none"></audio><button id="close-player" class="btn btn-outline-secondary" type="button">Cerrar reproductor</button></section>

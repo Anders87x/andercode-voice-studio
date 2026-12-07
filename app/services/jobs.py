@@ -48,6 +48,7 @@ class JobStore:
                 ("pause_ms", "INTEGER NOT NULL DEFAULT 400"),
                 ("chunks_done", "INTEGER NOT NULL DEFAULT 0"),
                 ("chunks_total", "INTEGER NOT NULL DEFAULT 0"),
+                ("elapsed_seconds", "REAL"),
             ):
                 if name not in columns:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {name} {definition}")
@@ -163,17 +164,17 @@ class JobStore:
         row = self.get(job_id)
         return not row or bool(row["cancel_requested"])
 
-    def finish(self, job_id, actual=None, error=None):
+    def finish(self, job_id, actual=None, error=None, elapsed_seconds=None):
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT status,cancel_requested,progress FROM jobs WHERE id=?", (job_id,)).fetchone()
             if not row or row["status"] != "running":
                 return False
             status = "canceled" if row["cancel_requested"] else ("failed" if error else "completed")
-            conn.execute("""UPDATE jobs SET status=?,progress=?,actual_device=?,error=?,
+            conn.execute("""UPDATE jobs SET status=?,progress=?,actual_device=?,error=?,elapsed_seconds=?,
                 updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?""",
                 (status, 100 if status == "completed" else row["progress"], actual if status == "completed" else None,
-                 error if status == "failed" else None, job_id))
+                 error if status == "failed" else None, elapsed_seconds if status=="completed" else None, job_id))
         return status == "completed"
 
     def recover_interrupted(self):

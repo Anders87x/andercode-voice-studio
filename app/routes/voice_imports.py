@@ -201,10 +201,10 @@ def confirm_transcripts(item_id):
 
 
 def public_qwen(job):
-    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at","profile_name","format","speed","volume","pause_ms")}
+    result = {key: job[key] for key in ("id","source_name","text","device","status","cancel_requested","duration","error","created_at","profile_name","format","speed","volume","pause_ms","elapsed_seconds")}
     result.update(qwen_jobs.progress_info(store(),job))
     result["status_url"]=url_for("voice_imports.qwen_status",job_id=job["id"])
-    result["actual_device"]="automático" if job["device"]=="auto" else job["device"]
+    result["actual_device"]=job["actual_device"] or ("automático (sin registro)" if job["device"]=="auto" else job["device"])
     if job["status"]=="completed" and (qwen_jobs.folder(store(),job["id"])/("cloned."+job["format"])).is_file():
         result["audio_url"]=url_for("voice_imports.qwen_audio",job_id=job["id"])
     result["cancel_url"]=url_for("voice_imports.qwen_cancel",job_id=job["id"])
