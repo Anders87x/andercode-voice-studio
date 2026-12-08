@@ -1,197 +1,177 @@
+<div align="center">
+
 # AnderCode Voice Studio
 
-Aplicación web local de texto a voz con IA. Python 3.12, Flask y Jinja2.
+**Tu estudio de voz con inteligencia artificial local.**
 
-## Fase 2.1C — Transcripción de referencias
+Convierte texto en narraciones, clona tu propia voz y edita el audio final desde el navegador.
 
-Navegación, editor con contador, vistas de catálogo e historial, diagnóstico de entorno. Incluye generación WAV o MP3 en segundo plano de hasta 10.000 caracteres con tres voces españolas. La fase 2 empieza con importación y extracción de grabaciones; aún no clona voces.
+![Versión](https://img.shields.io/badge/versión-0.3.1-7950c9)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB)
+![Flask](https://img.shields.io/badge/Flask-3.1-222222)
+![Windows](https://img.shields.io/badge/Windows-PowerShell-0078D4)
+![IA](https://img.shields.io/badge/IA-Kokoro%20%2B%20Qwen3--TTS-7950c9)
 
-### Windows / PowerShell
+[Instalación](#instalación-rápida-en-windows) · [Clonar mi voz](#cómo-utilizar-tu-propia-voz) · [Documentación](#documentación) · [AnderCode](#aprende-con-andercode)
 
-Desde la carpeta del proyecto:
+</div>
+
+## ¿Qué es AnderCode Voice Studio?
+
+Una aplicación web de escritorio en el sentido de que se ejecuta en tu propio equipo y se abre en el navegador local. Utiliza Python, Flask, SQLite y modelos de síntesis de voz para crear contenido en español sin contratar una API de generación de audio.
+
+Está pensada para creadores de contenido, docentes, desarrolladores y narradores. Puedes utilizar las voces de Kokoro o crear un perfil a partir de una grabación autorizada con Qwen3-TTS. No requiere entrenar un modelo nuevo.
+
+**Privacidad:** la síntesis, transcripción y edición se ejecutan localmente. La primera utilización de los modelos requiere conexión para descargar sus archivos; posteriormente se puede probar el modo sin Internet con los modelos ya almacenados en caché. El código no envía las grabaciones a una API de síntesis externa. Los requisitos y licencias de los modelos se aplican por separado.
+
+## Funcionalidades
+
+| Módulo | Capacidades en 0.3.1 |
+| --- | --- |
+| Generador | Texto en español, importación TXT UTF-8, hasta 10.000 caracteres por defecto, velocidad, volumen y pausas |
+| Kokoro | Dora, Alex y Santa; CPU, CUDA o automático |
+| Mi voz | Importación de MP4, MKV, WAV y MP3; extracción de audio y selección de referencias |
+| Faster Whisper | Transcripción en español, edición manual y confirmación individual o masiva |
+| Qwen3-TTS | Clonación por referencia, perfiles persistentes y voz predeterminada |
+| Exportación | WAV PCM16 y MP3 a 128 kbps |
+| Editor de audio | Vista previa y cambio real de velocidad del audio final, sin nueva inferencia |
+| Historial | Búsqueda, filtros, paginación, reproducción, descarga, edición de texto, regeneración y eliminación |
+| Dashboard | Estadísticas de ambos motores, tiempos medidos de generación, perfiles y dependencias |
+| Interfaz | Tema claro/oscuro, forma de onda real, diseño responsive y navegación local |
+
+La generación utiliza una cola persistente. El modelo Qwen se reutiliza dentro de cada trabajo y se libera al finalizar. El worker intenta liberar la caché de Kokoro antes de iniciar Qwen, reduciendo la presión sobre la VRAM.
+
+## Requisitos
+
+- Windows y PowerShell (entorno de desarrollo y validación principal).
+- Python 3.12 de 64 bits y Git.
+- FFmpeg y FFprobe en PATH para importaciones, MP3 y edición posterior.
+- eSpeak NG para Kokoro.
+- Conexión inicial para instalar dependencias y descargar los modelos.
+- CPU compatible; GPU NVIDIA con driver compatible si se desea CUDA.
+- Espacio libre para dos entornos virtuales, pesos de modelos y archivos de audio.
+
+No se establece un mínimo universal de RAM o VRAM: depende del motor, dispositivo y longitud de los textos. Qwen 0.6B es la variante seleccionada por el proyecto. Linux/macOS no cuentan con validación completa en esta versión. No se necesita instalar Node.js ni configurar una base de datos externa.
+
+## Instalación rápida en Windows
+
+Ejecuta los siguientes comandos en PowerShell. Instala previamente [Python 3.12](https://www.python.org/downloads/), [Git](https://git-scm.com/downloads), [FFmpeg](https://ffmpeg.org/download.html) y [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases). Reinicia la terminal después de modificar PATH.
+
+### 1. Descargar el proyecto
+
+```powershell
+git clone https://github.com/Anders87x/andercode-voice-studio.git
+cd andercode-voice-studio
+py -3.12 --version
+ffmpeg -version
+ffprobe -version
+espeak-ng --version
+```
+
+### 2. Instalar Kokoro (CPU)
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe run.py
-```
-
-Abrir http://127.0.0.1:5001 y entrar en Configuración → Ejecutar diagnóstico.
-
-Si el puerto 5001 está ocupado, cerrar el otro servidor antes de iniciar. No es necesario instalar PyTorch, Kokoro ni FFmpeg para abrir la interfaz. Bootstrap 5.3.3 se distribuye localmente con licencia MIT; la interfaz no necesita CDN.
-
-### Pruebas
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-API: GET /api/v1/health, GET /api/v1/diagnostics, GET /api/v1/voices, POST /api/v1/jobs, GET /api/v1/jobs/{id}, POST /api/v1/jobs/{id}/cancel y GET /api/v1/audios/{id}/download. El diagnóstico detecta herramientas en PATH y versiones de paquetes; no confirma compatibilidad CUDA.
-
-### Ramas
-
-main contiene el generador 0.1.5. La fase 2 se desarrolla en feature/voice-import. No guardar muestras, audios, videos, modelos o datos privados en Git.
-
-### Próximo hito
-
-Validar importación y extracción antes de segmentar y transcribir.
-
-
-### Instalar motor TTS (fase 1.1)
-
-Detén Flask antes de instalar. Utiliza un entorno Python 3.12 independiente.
-Instala eSpeak NG para Windows desde https://github.com/espeak-ng/espeak-ng/releases y añade su carpeta al PATH si es necesario. Reinicia la terminal.
-
-Primera prueba con CPU:
-```powershell
 .\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python.exe -m pip install -r requirements-tts.txt
+.\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m scripts.test_tts --device cpu --voice ef_dora
 ```
 
-Para CUDA, comprueba primero nvidia-smi y elige la distribución Windows/Pip/CUDA compatible en https://pytorch.org/get-started/locally/. Sustituye el wheel CPU de torch si fuera necesario. Comprueba torch.cuda.is_available() y ejecuta:
-```powershell
-.\.venv\Scripts\python.exe -m scripts.test_tts --device cuda --voice em_alex
-```
+La prueba descarga los archivos necesarios del modelo y guarda un WAV en storage/tts-test/. Si prefieres CUDA para Kokoro, consulta la [guía de instalación](docs/installation.md) antes de elegir los wheels de PyTorch.
 
-La primera prueba descarga pesos y voz desde Hugging Face; necesita internet y espacio en disco. Los WAV de consola se guardan en storage/tts-test/ (ignorado por Git). Si aparece un error de eSpeak NG, comprueba espeak-ng --version y la instalación de la biblioteca nativa. Si el audio sale vacío, conserva el error de consola para diagnosticarlo.
-
-Inicia Flask y el trabajador en terminales separadas. La cola y los WAV se guardan en el disco local. Las versiones de las dependencias transitivas y la configuración GPU se fijarán después de la prueba real.
-
-
-### Ejecutar el generador asíncrono
-
-Si ya funciona la prueba Kokoro, no reinstales dependencias. Abre dos terminales en la raíz:
-```powershell
-# Terminal 1
-.\.venv\Scripts\python.exe worker.py
-# Terminal 2
-.\.venv\Scripts\python.exe run.py
-```
-Mantén ambas abiertas. El trabajador procesa un trabajo a la vez, recupera los pendientes y marca los interrumpidos como fallidos al reiniciar. La cancelación es cooperativa; puede esperar a la descarga/carga del modelo o al fragmento actual. La barra refleja fragmentos procesados: 95% durante unión/exportación, 100% cuando el archivo está listo. Recargar la misma pestaña permite recuperar un trabajo activo. El historial permite recuperar, escuchar, descargar, regenerar y eliminar trabajos terminados.
-
-SQLite utiliza la biblioteca estándar sqlite3, sin nuevas dependencias. Base: instance/jobs.sqlite3. Audios: storage/audios/{id}.wav o .mp3. Ambas rutas están ignoradas por Git. No compartas esos archivos. La API síncrona previa se retira para que no haya dos procesos de inferencia simultáneos.
-
-
-### Textos largos y exportación (fase 1.3)
-
-No hay nuevas dependencias Python. Para MP3, instala FFmpeg con libmp3lame y comprueba `ffmpeg -version` y `ffmpeg -encoders`. WAV funciona sin FFmpeg. Reinicia las dos terminales después de actualizar.
-
-El límite inicial es 10.000 caracteres. Los textos se dividen preferentemente por oraciones y palabras en fragmentos de hasta 250 caracteres. Las líneas nuevas se consideran separadores de párrafo; se añade la pausa seleccionada únicamente entre ellos. El progreso refleja fragmentos completos, no tiempo restante. La cancelación durante la exportación espera a que FFmpeg termine o alcance su timeout de 180 segundos.
-
-Importa TXT UTF-8 desde el navegador; no se sube el archivo, solo se utiliza el texto al generar. El volumen se aplica a PCM antes de exportar; valores superiores al 100% pueden causar saturación. MP3 utiliza 128 kbps. La migración SQLite agrega columnas con valores por defecto y conserva los trabajos WAV anteriores. Detén ambos procesos antes de actualizar.
-
-
-### Historial y preferencias (fase 1.4)
-
-Detén ambos procesos antes de actualizar. La inicialización crea la tabla settings y dos índices sin eliminar registros anteriores. Historial ofrece búsqueda por texto, filtros de voz/estado/formato, paginación, actualización automática mientras hay trabajos activos, reproducción, descarga, edición y regeneración con las opciones originales. Eliminar un trabajo terminal borra su texto, registro y audio; es irreversible. No se permite borrar trabajos activos: cancélalos primero. Si Windows tiene un archivo abierto, cierra el reproductor y reintenta.
-
-Configuración guarda los valores predeterminados del generador en SQLite. No cambia los trabajos ya creados. Si FFmpeg no está disponible, el generador usa WAV al abrirse aunque la preferencia guardada sea MP3. Las estadísticas cuentan bytes de audios registrados existentes, no toda la carpeta storage. No hay nuevas dependencias Python.
-
-Se utiliza una tabla nativa con paginación y filtros en el servidor, sin DataTables por ahora, para no agregar otra dependencia CDN. El diseño se renueva en fase 1.5.
-
-
-### Interfaz y arranque (fase 1.5)
-
-En Windows, detén ambas terminales antiguas y haz doble clic en start-studio.bat desde el explorador. El iniciador ejecuta Flask y worker en una consola, abre el navegador cuando responde el servidor y detiene ambos con Ctrl+C. También puedes ejecutar `.` seguido de `start-studio.bat` desde PowerShell. El arranque manual sigue disponible.
-
-Tema claro/oscuro guardado en el navegador. Forma de onda basada en Web Audio (WAV/MP3 decodificado) con reproducción nativa como respaldo. Catálogo con muestras generadas bajo demanda mediante la cola; quedan en historial y pueden eliminarse. Confirmaciones mediante dialog HTML local, sin SweetAlert2. Bootstrap local, sin nuevas dependencias Python.
-
-Para comprobar funcionamiento offline, genera primero una muestra con cada voz mientras tienes internet. Detén el programa y ejecuta `.\start-studio.bat --offline` para configurar HF_HUB_OFFLINE=1; desconecta internet y genera audios de las tres voces. Los archivos de modelo deben estar en caché. Si falta alguno, vuelve a iniciar conectado sin --offline. No se garantiza la síntesis offline hasta validarla en el equipo.
-
-Pendiente de aceptación: pruebas de navegador, CUDA si corresponde, audios largos y MP3, migración, inicio/cierre y prueba sin Internet. No fusionar main antes de validar.
-
-
-### Mi voz — Fase 2.1A
-
-No se requieren nuevas dependencias Python. Comprueba ffmpeg y ffprobe en PATH. Detén el iniciador anterior, actualiza la rama feature/voice-import y ejecuta start-studio.bat. En Mi voz, pega las rutas absolutas de archivos propios (Explorador de Windows → Copiar como ruta de acceso, una ruta por línea), confirma autorización e importa. No se suben los MP4 al navegador ni se duplican los originales. Se extrae la primera pista de audio a WAV PCM 16 bits mono de 24 kHz. Se admiten MP4, MKV, WAV, MP3 y hasta 120 minutos por archivo; diez trabajos activos como máximo.
-
-La tabla voice_imports se crea en instance/jobs.sqlite3. Las copias de trabajo se guardan en storage/voice-imports/ bajo UUID; ambas rutas están ignoradas por Git. El mismo worker alterna trabajos de síntesis e importación. Las extracciones en cola pueden cancelarse; durante FFmpeg se espera a que termine (timeout 15 min). Si se interrumpe el proceso, al reiniciar se marcan fallidas y se limpia la copia parcial cuando sea posible. Eliminar una importación solo afecta el registro y WAV de trabajo; conserva el original.
-
-No se eliminan ruido ni silencios, ni se transcribe o clona la voz todavía. Es necesario escuchar las pistas y validar el flujo en Windows. Las rutas completas se conservan solo en la base local, no se muestran en la API. El repositorio es público: no subir grabaciones ni datos personales.
-
-
-### Fragmentos (2.1B)
-En Mi voz, pulsa Fragmentos en una grabación extraída y luego Analizar grabación. El worker calcula energía RMS en ventanas de 100 ms, agrupa actividad separada por pausas y selecciona hasta 40 candidatos de 3 a 12 segundos por grabación. No es detección de voz con IA ni identificación de hablante: música, ruido o voces ajenas pueden pasar el filtro. Escucha y aprueba únicamente tu voz autorizada. El WAV de referencia se genera bajo demanda con recorte, normalización de pico (-3 dB objetivo, máximo +12 dB) y fundido de 10 ms. No se reduce ruido ni se crean copias permanentes todavía. Las decisiones se guardan en SQLite. Eliminar una importación elimina también sus candidatos; durante análisis activo se bloquea esa acción. No hay dependencias nuevas. Los archivos previos permanecen disponibles.
-
-
-### Faster Whisper (2.1C)
-
-Detén Flask y worker. Instala la dependencia opcional en el mismo entorno virtual:
+### 3. Arrancar la aplicación
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-whisper.txt
-.\.venv\Scripts\python.exe -m pip check
 .\start-studio.bat
 ```
 
-En Mi voz → Fragmentos, pulsa Transcribir aprobados para encolar solo fragmentos aprobados sin texto o fallidos de esa grabación. El worker usa Faster Whisper 1.2.1, modelo multilingüe small, español y CPU INT8. La primera ejecución descarga pesos; las grabaciones no se envían a servicios externos. El modo --offline exige que el modelo esté en caché. No se modifica PyTorch explícitamente ni se necesita CUDA para Whisper. La compatibilidad de dependencias transitivas debe comprobarse con pip check.
+Abre **http://127.0.0.1:5001**. El iniciador ejecuta Flask y el worker, abre el navegador y permite detener ambos con Ctrl+C. Mantén la consola abierta.
 
-Reproduce cada referencia, corrige el texto si es necesario y marca la confirmación antes de guardar. También puedes introducir una transcripción manual sin instalar Whisper. El texto es literal, no traducción. Las transcripciones automáticas no se confirman solas. Si rechazas un fragmento, pierde la confirmación. La migración añade columnas a voice_segments sin borrar aprobaciones. La cancelación solo afecta los pendientes; el que se está procesando termina. El modelo permanece en RAM en el worker. Qwen3-TTS y los perfiles aún no se han implementado.
+### 4. Instalar Whisper y Qwen (opcional para clonar voz)
 
+Puedes utilizar Kokoro sin instalar estos motores. Para la experiencia completa, detén la aplicación y sigue la [instalación de Whisper y Qwen3-TTS](docs/installation.md#instalar-whisper-y-qwen).
 
-### Corrección de transcripción (0.2.3)
+**Importante:** Kokoro y Faster Whisper usan .venv; Qwen usa .venv-qwen. No mezcles las dependencias.
 
-Faster Whisper 1.2.1 pasa metadata_errors a av.open; PyAV 19 retiró ese argumento (https://github.com/SYSTRAN/faster-whisper/issues/1589). Se restringe av<19. Detén el programa, ejecuta pip install -r requirements-whisper.txt en .venv, pip check y python -m scripts.test_whisper. El diagnóstico comprueba importaciones, decodificación, carga del modelo e inferencia de silencio sin modificar SQLite. Opcionalmente usa --audio con la ruta de un WAV de referencia. No se necesita borrar la caché, el historial ni las aprobaciones. Reinicia y reintenta un fragmento fallido; los errores detallados están en la consola local. No publiques trazas con rutas o datos personales.
+## Cómo utilizar tu propia voz
 
+1. Abre **Mi voz** y pega una ruta absoluta por línea a tus grabaciones autorizadas.
+2. Confirma la autorización y pulsa **Importar y extraer audio**.
+3. Cuando finalice la extracción, entra en **Fragmentos** y analiza la grabación.
+4. Escucha y aprueba los fragmentos de voz limpia, sin música ni otras personas.
+5. Transcribe los aprobados con Faster Whisper o escribe manualmente el texto exacto.
+6. Revisa y confirma las transcripciones individualmente o en lote.
+7. En **Administrar perfiles**, crea un perfil con la referencia que mejor resultado te dé. Puedes marcarlo como predeterminado.
+8. Regresa a **Generar voz**, selecciona tu perfil, escribe el texto, elige las opciones y confirma la autorización.
 
-### Confirmación masiva (0.2.4)
+Para una primera prueba, utiliza un párrafo corto, velocidad 1.0x, volumen 100%, formato WAV y el dispositivo que hayas validado. Después prueba MP3 y textos largos.
 
-En Mi voz → Fragmentos, se muestran las transcripciones completas. Selecciona los textos correctos individualmente o con Seleccionar todos los elegibles visibles, pulsa Confirmar seleccionados y acepta una sola confirmación. El lote se limita a una grabación y a fragmentos aprobados, transcritos y con texto no vacío; no cambia los textos ni confirma los que están en error. El backend comprueba que el texto seleccionado no haya cambiado y aplica todo el lote en una transacción. La edición individual sigue disponible. No hay migración ni nuevas dependencias.
+No necesitas muchos perfiles para comenzar: uno general es suficiente. El análisis de fragmentos es heurístico, no identifica hablantes ni elimina automáticamente el ruido.
 
+## Editar y descargar un audio
 
-### Qwen3-TTS: primera clonación (2.2A / 0.2.5)
+Después de generar, ve a **Resultado → Editar audio**. Ajusta la velocidad de 0.50x a 2.00x, escucha la vista previa, elige WAV o MP3 y pulsa **Aplicar y descargar audio editado**.
 
-Se utiliza el modelo oficial Qwen/Qwen3-TTS-12Hz-0.6B-Base con qwen-tts 0.1.1. No instales Qwen en .venv. Detén Voice Studio antes de probar para liberar VRAM. En PowerShell, desde la raíz:
+La velocidad se aplica al archivo ya generado mediante FFmpeg, procurando conservar el tono; no vuelve a ejecutarse la IA. Se mantiene el original en el historial y puedes reproducir la copia editada. También puedes abrir el editor desde **Historial → Editar audio**. La vista previa del navegador puede diferir ligeramente de la exportación real.
 
-```powershell
-py -3.12 -m venv .venv-qwen
-.\.venv-qwen\Scripts\python.exe -m pip install --upgrade pip
-nvidia-smi
-.\.venv-qwen\Scripts\python.exe -m pip install torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu126
-.\.venv-qwen\Scripts\python.exe -m pip install -r requirements-qwen.txt
-.\.venv-qwen\Scripts\python.exe -m pip check
-.\.venv-qwen\Scripts\python.exe -c "import torch, torchaudio; print(torch.__version__, torch.cuda.is_available())"
-```
+## Documentación
 
-La distribución CUDA 12.6 requiere un driver NVIDIA compatible. Si CUDA no está disponible, comprueba el driver antes de instalar otros paquetes. CPU es una alternativa más lenta: utiliza los wheels CPU de las mismas versiones en un entorno nuevo y pasa --device cpu. No requiere FlashAttention; se usa eager. Si Qwen advierte que falta SoX, comprueba si la síntesis termina; si no, instala SoX y añádelo al PATH.
+| Guía | Contenido |
+| --- | --- |
+| [Instalación completa](docs/installation.md) | Windows, CPU/CUDA, dependencias, Qwen, Whisper, arranque y modo offline |
+| [Manual de usuario](docs/user-guide.md) | Flujo completo de creación, clonación, perfiles, historial y edición |
+| [Arquitectura y desarrollo](docs/architecture.md) | Estructura, worker, SQLite, almacenamiento y límites |
+| [API local](docs/api.md) | Endpoints, seguridad, ejemplos PowerShell y respuestas |
+| [Solución de problemas](docs/troubleshooting.md) | Errores frecuentes, diagnósticos y recuperación |
+| [Validación y actualización](docs/validation.md) | Pruebas, copias de seguridad y actualización segura |
+| [Historial de cambios](CHANGELOG.md) | Evolución de las fases 1 y 2 hasta 0.3.1 |
 
-```powershell
-.\.venv-qwen\Scripts\python.exe -m scripts.test_qwen --list
-.\.venv-qwen\Scripts\python.exe -m scripts.test_qwen --device cuda --confirm-own-voice
-```
+## Tecnologías
 
-La lista se obtiene de SQLite en solo lectura. Por defecto se selecciona una referencia confirmada de 3–12 s según duración/actividad, no una medida de identidad. Para elegir otra usa --reference UUID. Puedes copiar el comando exacto desde Mi voz → Ver referencias para Qwen. Usa --text "Tu texto" para cambiar la narración (máximo 250 caracteres). Primera carga requiere Internet para descargar pesos; --offline usa caché. Los audios y transcripciones no se envían a una API. Compara reference.wav y cloned.wav en la carpeta indicada de storage/qwen-tests/ (ignorada por Git). No se modifica el historial ni la base de datos. Todavía no se integra la síntesis web, perfiles, textos largos ni entrenamiento. Validación real de GPU y calidad pendiente.
+Python 3.12 · Flask · Jinja2 · SQLite · Bootstrap 5.3.3 local · JavaScript · Web Audio · PyTorch · Kokoro 0.9.4 · Faster Whisper 1.2.1 · Qwen3-TTS 0.1.1 · FFmpeg.
 
+Modelos y proyectos externos:
 
-### Clonación web (2.2B / 0.2.6)
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+- [Qwen3-TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base)
+- [Faster Whisper](https://github.com/SYSTRAN/faster-whisper)
+- [PyTorch](https://pytorch.org/)
+- [FFmpeg](https://ffmpeg.org/)
 
-Detén el programa, actualiza feature/voice-import y ejecuta start-studio.bat normalmente. No hay nuevas dependencias si la prueba Qwen de consola funcionó. En Mi voz → Abrir generador de mi voz, selecciona una referencia confirmada, escribe hasta 250 caracteres, elige CUDA o CPU, confirma autorización y genera. El worker existente procesa las clonaciones en serie y libera la caché de Kokoro antes de lanzar un proceso de .venv-qwen. Qwen se carga por trabajo y se libera al terminar. No se requiere otra terminal. La primera carga puede necesitar conexión si faltan pesos; --offline se hereda del launcher.
+## Privacidad, respaldo y uso responsable
 
-La tabla qwen_jobs se agrega sin modificar las tablas previas. La cola admite cinco trabajos activos, muestra estados y permite cancelar (incluido el proceso Qwen en ejecución), reproducir, descargar y eliminar resultados terminados. El historial muestra hasta 50 trabajos. Las salidas WAV quedan en storage/qwen-jobs/ y no se integran todavía al historial de Kokoro. Si la referencia se revoca, cambia o desaparece antes de procesar, el trabajo falla. La consola muestra errores técnicos. No se estima porcentaje ni tiempo restante. Timeout 15 minutos por trabajo. Si se interrumpe el worker, se marca el trabajo fallido al reiniciar; los temporales de interrupciones abruptas pueden permanecer en storage. Pruebas de Windows, cancelación y uso de VRAM pendientes de aceptación. No entrenamos pesos ni creamos perfiles todavía.
+El servicio está diseñado para 127.0.0.1:5001; no es una aplicación multiusuario ni un servicio listo para exponerse a Internet. No lo abras a redes públicas ni utilices túneles sin implementar autenticación y controles de acceso adecuados.
 
+Tus datos se guardan en instance/ y storage/, directorios excluidos de Git. Respalda ambos con los procesos detenidos. Nunca publiques grabaciones, bases de datos, transcripciones privadas, modelos o archivos de configuración sensibles. Clona únicamente tu voz o voces para las que tengas permiso explícito, respeta los derechos de terceros e identifica contenido sintético cuando corresponda.
 
-### Perfiles personalizados (2.2C / 0.2.7)
+No existe una licencia general del repositorio al momento de documentar esta versión. La disponibilidad pública del código no concede por sí misma permisos de redistribución o explotación comercial. Consulta al autor antes de reutilizar o redistribuir el proyecto; revisa también las licencias independientes de bibliotecas, modelos y contenidos. Bootstrap incluye su licencia en app/static/vendor/bootstrap/LICENSE.txt.
 
-En Mi voz → Administrar perfiles, elige una referencia aprobada y confirmada, asigna un nombre y una descripción opcional. Puedes escuchar la referencia, crear hasta 100 perfiles, editar, eliminar y elegir uno predeterminado. En el generador Qwen se selecciona el perfil predeterminado disponible al abrir la página. También se puede usar una referencia manual. La selección y el nombre se validan al encolar; el nombre queda registrado en el historial aunque el perfil se renombre o elimine. Eliminar un perfil no borra su referencia ni sus audios generados. Si se elimina/rechaza la referencia, el perfil queda inactivo. Las migraciones son aditivas y no hay dependencias nuevas. No se entrena un modelo ni se cambian los pesos. El generador principal Kokoro conserva sus controles; integración, textos largos, velocidad mediante posprocesamiento, volumen, pausas y MP3 para Qwen quedan pendientes. MP4 es un contenedor de video y queda como posible exportación adicional, no se incluye todavía.
+## Estado del proyecto
 
+Versión 0.3.1: generador, clonación por referencia, perfiles, historial, dashboard y editor de velocidad implementados. El proyecto se ha probado de forma iterativa en Windows; no se declara certificación general de hardware, rendimiento ni compatibilidad offline. Consulta la [lista de validación](docs/validation.md).
 
-### Generador unificado (0.2.8)
-Desde Generar voz selecciona tu perfil Qwen o una voz Kokoro. El perfil debe estar disponible y la autorización se confirma por generación. Se conserva el historial independiente por motor; el enlace en Resultado abre el historial Qwen. Qwen admite hasta 10.000 caracteres, importación TXT desde el generador principal, WAV o MP3, velocidad 0.5–2x mediante FFmpeg atempo, volumen y pausas entre párrafos. Se divide en fragmentos de hasta 250 caracteres y se reutiliza el modelo dentro de cada proceso, no entre trabajos. El progreso corresponde a fragmentos completados; 95% durante unión/exportación. FFmpeg es obligatorio para MP3 o velocidad distinta de 1x. El límite de ejecución Qwen es 120 minutos; prueba primero textos cortos. No se añade ninguna dependencia. Migración aditiva de qwen_jobs. MP4, historial completamente unificado y configuración de perfil predeterminado en generador principal quedan pendientes. Los trabajos anteriores siguen siendo WAV.
+No incluye todavía entrenamiento personalizado, exportación MP4, subtítulos, generación masiva, proyectos de audiolibros ni instalador autónomo. Son posibles ampliaciones futuras, no requisitos de instalación.
 
+---
 
-### Historial unificado (0.2.9)
+## Aprende con AnderCode
 
-Historial muestra trabajos Kokoro y Qwen en una misma consulta SQLite UNION ALL, con paginación global, búsqueda de texto o nombre, filtro de motor/estado/formato y estadísticas totales de ambos motores. Los archivos y tablas originales no se trasladan. Las pruebas CLI de 0.2.5 (storage/qwen-tests) no son trabajos SQLite y quedan fuera. Se puede reproducir, descargar, cancelar, editar, regenerar y eliminar. Regenerar Qwen exige autorización explícita y la referencia original todavía confirmada con el mismo texto; si se cambió o eliminó, se debe elegir una voz de nuevo. Editar recupera los parámetros y, si sigue disponible, el perfil original o su referencia manual. El perfil marcado predeterminado se selecciona en la pantalla principal cuando está disponible; las recuperaciones del historial tienen prioridad.
+<div align="center">
 
-Optimización: Qwen reutiliza la representación de la misma referencia dentro del proceso de una narración mediante create_voice_clone_prompt y voice_clone_prompt. No se guarda en disco ni se mantiene el modelo cargado entre trabajos. No hay nuevas dependencias ni migración de datos. Rendimiento y calidad real deben comprobarse localmente. MP4 sigue como opción futura.
+### ¡Aprende a crear tus propios proyectos de software e inteligencia artificial!
 
+**AnderCode · Davis Anderson**
 
-### Dashboard y acabado de fase 2 (0.3.0)
-Dashboard en /dashboard, accesible desde el menú. El generador continúa como pantalla inicial. Estadísticas reales de SQLite: trabajos por motor, completados, activos, tamaño de archivos registrados, grabaciones, referencias confirmadas y perfiles. Se actualiza cada 10 segundos o manualmente. Las comprobaciones de dependencias son ligeras y no prueban CUDA. Los tiempos se miden con reloj monotónico desde que el worker toma el trabajo hasta guardar el resultado, sin tiempo de cola. Solo trabajos completados a partir de 0.3.0 tienen mediciones; los anteriores muestran —. Qwen registra el dispositivo real para nuevas generaciones automáticas. Biblioteca de voces incluye perfiles Qwen y navegación directa al generador; menú móvil plegable y estilos de estados compartidos. No se modifican audios existentes, no se añaden dependencias, las migraciones SQLite son aditivas. Validación final en Windows y merge a main pendientes. MP4 y entrenamiento no forman parte de esta versión.
+Cursos prácticos de programación, desarrollo web, aplicaciones móviles, Python, inteligencia artificial local, automatización y mucho más.
 
+[![Cursos y proyectos](https://img.shields.io/badge/AnderCode-Cursos%20y%20proyectos-7950c9?style=for-the-badge)](https://anderson-bastidas.com/)
+[![Cursos gratis y descuentos](https://img.shields.io/badge/Centro%20Educatic-Cupones%20y%20ofertas-008577?style=for-the-badge)](https://centro-educatic.com/)
+[![Mi Libro Favorito](https://img.shields.io/badge/Mi%20Libro%20Favorito-Libros-e18a30?style=for-the-badge)](https://milibrofavorito.store/)
 
-### Editor de audio posterior a la generación (0.3.1)
+¿Te resultó útil el proyecto? Dale una estrella al repositorio, compártelo con otros desarrolladores y descubre nuestros cursos y recursos educativos.
 
-En Generar voz → Resultado, ajusta la velocidad de reproducción (0.50–2.00x, pasos de 0.05), escucha la vista previa y selecciona WAV o MP3. Aplicar y descargar exporta con FFmpeg atempo, conserva el tono en lo posible y no vuelve a ejecutar Kokoro ni Qwen. El resultado exacto puede escucharse en el segundo reproductor o descargarse nuevamente. En Historial → Editar audio se usa el mismo editor, también para audios anteriores. La velocidad es relativa al archivo ya generado, no al texto original. El archivo original y el historial quedan intactos; las exportaciones se descargan al navegador, no se registran como trabajos nuevos. Requiere FFmpeg en PATH, un máximo de 128 MiB por entrada/salida (se rechazan salidas cercanas al límite para evitar truncado), una exportación simultánea y hasta 180 segundos de proceso. No se añade dependencia Python. WAV y MP3 son los únicos formatos de salida de esta versión. Antes del merge, comprobar ambos motores y exportaciones en Windows.
+[Más proyectos de AnderCode en GitHub](https://github.com/Anders87x)
+
+</div>
